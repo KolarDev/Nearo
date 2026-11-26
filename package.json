@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@10.12.1",
   "engines": {
-    "node": ">=20.19.4"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "turbo run dev --parallel",
@@ -14,7 +14,12 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "docker:dev:up": "docker compose -f compose.dev.yml up -d",
+    "docker:dev:down": "docker compose -f compose.dev.yml down",
+    "docker:up": "docker compose -f compose.yml up --build -d",
+    "docker:down": "docker compose -f compose.yml down",
+    "docker:logs": "docker compose -f compose.yml logs -f"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

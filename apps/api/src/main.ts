@@ -4,9 +4,29 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { toNodeHandler } from 'better-auth/node';
+import { json, urlencoded } from 'express';
+import { getAuth } from './auth';
+import type { Request, Response, NextFunction } from 'express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const origins = (process.env.TRUSTED_WEB_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  app.enableCors({ origin: origins, credentials: true });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/api/v1/auth' || req.path.startsWith('/api/v1/auth/')) {
+      try {
+        return toNodeHandler(getAuth())(req, res);
+      } catch (error) {
+        return next(error);
+      }
+    }
+    next();
+  });
+  app.use(json(), urlencoded({ extended: true }));
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({

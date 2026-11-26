@@ -7,18 +7,29 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "lint": "eslint src",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "prebuild": "prisma generate",
+    "pretypecheck": "prisma generate",
+    "test": "pnpm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
+    "@better-auth/expo": "^1.7.28",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/swagger": "^11.0.0",
+    "@prisma/client": "^6.19.0",
+    "better-auth": "^1.7.28",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
+    "express": "^5.2.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "prisma": "^6.19.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
