@@ -1,0 +1,423 @@
+NEARO — TECHNICAL PRODUCT REQUIREMENTS DOCUMENT
+Product: Nearo
+ Tagline: Discover what’s around you.
+ Product Category: Network Media
+ Hackathon Category: SocialTech
+ Niche: Local Discovery and Services
+ Delivery Target: 24-hour functional MVP
+________________________________________
+1. Product Vision
+Nearo is a map-first network media platform that connects people through location-aware networks.
+Users discover people around them, explore public networks, join communities and reach out to individuals who can help with their needs.
+The map is the primary interface. Networks provide context and filtering, allowing users to narrow discovery to specific groups, professions, interests or communities.
+Nearo is not a conventional social media platform. It is built around discovering people and establishing useful real-world connections.
+2. Problem Statement
+People often need to find someone nearby who can provide a particular service, assistance or opportunity. However, existing platforms organise discovery around content feeds, followers, groups or business listings rather than the actual people and networks around a user’s location.
+Finding a relevant person can require searching multiple platforms or relying on personal referrals.
+Nearo addresses this by providing a location-aware network media platform where users can discover nearby people and filter discovery through purpose-driven public networks.
+AI enhances this experience through intelligent local discovery and context-aware matching, helping users identify the most relevant people based on their needs, location and available profile information.
+3. Proposed Solution
+Nearo provides a live, interactive map showing people who have explicitly opted into location sharing.
+Users can:
+●	See nearby people sharing their location.
+●	Open profiles directly from map markers.
+●	Discover nearby public networks.
+●	Filter the map by joining or selecting a network.
+●	See only participating members who have enabled location sharing within that network.
+●	Contact people through permitted communication channels.
+●	Create and join public networks.
+AI enhances discovery by allowing users to describe what they need naturally and helping identify the most relevant nearby individuals.
+The map and network model remain the foundation of the product.
+________________________________________
+4. Core UI and Navigation
+The application should be mobile-first and map-first.
+4.1 Authentication
+Users can:
+●	Register using email and password.
+●	Sign in using email and password.
+●	Sign out.
+●	Maintain an authenticated session.
+Use Better Auth. Do not build custom authentication logic.
+4.2 Home — Global Map
+This is the primary application screen.
+The map should occupy almost the entire available screen.
+Map behaviour:
+●	Request foreground location permission.
+●	Centre the map around the user’s current location.
+●	Display nearby users who have enabled global location sharing.
+●	Display profile pictures or generated avatars as map markers.
+●	Support map movement, zooming and marker selection.
+●	Update visible people as the map viewport changes.
+Floating UI elements:
+●	Search bar.
+●	Current location button.
+●	Nearby networks discovery entry.
+●	Profile/account entry.
+●	Optional network filter indicator when a network is active.
+Selecting a person marker opens a profile preview.
+4.3 Person Profile Preview
+When a user selects a map marker, display a bottom sheet or profile panel.
+Show:
+●	Profile picture/avatar.
+●	Full name.
+●	Short bio.
+●	Profession or interests.
+●	Approximate distance, where appropriate.
+●	Available contact actions.
+Contact actions must respect the person’s permissions.
+Possible actions:
+●	Message: Available only when direct messages are permitted.
+●	Call: Available only when calls are permitted and a contact method has been provided.
+Do not expose phone numbers or exact coordinates to users who have not been granted access.
+4.4 Nearby Public Networks
+Users can discover public networks around their location.
+Display:
+●	Network name.
+●	Description.
+●	Category.
+●	Member count.
+●	Approximate distance or geographic coverage, where available.
+●	Join action.
+Provide search by network name, description, profession or category.
+Examples:
+●	Mechanics Network.
+●	Developers Network.
+●	University Community.
+●	Local Business Network.
+●	Neighbourhood Network.
+Networks are a discovery and filtering mechanism, not merely chat groups.
+4.5 Network Map
+Selecting a network activates its map context.
+The map should now display only:
+●	Members of the selected network.
+●	Members who have explicitly enabled location sharing within that network.
+●	Their permitted location information.
+The map should no longer display unrelated global users.
+Display the active network name and provide a clear way to return to global discovery.
+Users can select members and open their profiles using the same profile interaction as the global map.
+Example:
+A user enters the Mechanics Network.
+The map displays only mechanics who belong to that network and have enabled location sharing there. The user can identify nearby members and contact the most relevant person.
+Network membership alone must never grant location access.
+4.6 User Profile and Settings
+Users can update:
+●	Profile picture/avatar.
+●	Full name.
+●	Bio/description.
+●	Profession.
+●	Interests.
+Location settings:
+●	Enable or disable global location sharing.
+●	Enable or disable location sharing in individual networks.
+●	Stop sharing location at any time.
+Communication settings:
+●	Allow or disable direct messages.
+●	Allow or disable calls.
+Default privacy settings should be restrictive. Users must explicitly enable public discovery and location sharing.
+4.7 Create Public Network
+Users can create public networks by providing:
+●	Network name.
+●	Description.
+●	Category.
+●	Optional geographic coverage or location.
+For this MVP, network creation is public only.
+After creation:
+●	The creator becomes the network owner.
+●	The network receives a shareable invitation link.
+●	The network becomes discoverable publicly.
+●	Other users can join through discovery or an invitation link.
+Private network creation is outside this MVP.
+4.8 Network Membership
+Users can:
+●	Discover public networks.
+●	View network details.
+●	Join public networks.
+●	Leave networks.
+●	Share network invitation links.
+Network membership must be represented independently of global user identity.
+________________________________________
+5. AI Features
+AI must enhance the existing discovery experience without changing the core product.
+5.1 Intelligent Local Discovery
+Users can describe the person, service or opportunity they need in natural language.
+Example:
+“I need a mechanic nearby who can repair a Toyota Camry.”
+The AI interprets the request and extracts relevant discovery criteria:
+●	Profession or service.
+●	Location context.
+●	Relevant skills or interests.
+●	Additional constraints expressed by the user.
+It then uses the platform’s existing people and network data to retrieve relevant candidates.
+5.2 Context-Aware Matching
+The system ranks relevant candidates using:
+●	Relevance to the user’s request.
+●	Distance.
+●	Profile information.
+●	Network membership.
+●	Availability of permitted contact methods.
+●	Location-sharing and discoverability permissions.
+Results should be explainable through simple reasons such as:
+●	Closest matching professional.
+●	Member of a relevant network.
+●	Matches the requested service.
+AI must not bypass network access or privacy rules.
+Implementation principle: AI interprets and ranks. The backend retrieves authorised data and enforces all permissions.
+AI discovery is an enhancement to the existing search experience, not a replacement for the map.
+________________________________________
+6. Functional Data Model
+Implement the minimum relational model required for this MVP.
+User
+●	id
+●	name
+●	email
+●	image
+●	bio
+●	profession
+●	interests
+●	createdAt
+●	updatedAt
+Authentication credentials and sessions are managed by Better Auth.
+UserPreference
+●	userId
+●	discoverableGlobally
+●	shareLocationGlobally
+●	allowDirectMessages
+●	allowCalls
+●	phoneNumber (optional)
+Network
+●	id
+●	name
+●	description
+●	category
+●	ownerId
+●	inviteCode
+●	isPublic
+●	createdAt
+●	updatedAt
+NetworkMembership
+●	id
+●	networkId
+●	userId
+●	role
+●	joinedAt
+Enforce uniqueness on networkId and userId.
+NetworkLocationPreference
+●	id
+●	networkId
+●	userId
+●	shareLocation
+This controls location visibility independently for each network.
+LocationUpdate
+●	id
+●	userId
+●	latitude
+●	longitude
+●	accuracy
+●	recordedAt
+Use PostgreSQL with PostGIS for geospatial queries.
+Conversation
+●	id
+●	createdAt
+ConversationParticipant
+●	conversationId
+●	userId
+Message
+●	id
+●	conversationId
+●	senderId
+●	content
+●	createdAt
+●	readAt
+Only implement messaging if time permits after the primary discovery flow works.
+Important: A user’s identity is global. Do not create separate user records for each network.
+________________________________________
+7. Location and Privacy Rules
+These rules are mandatory.
+1.	Users are not automatically visible because they registered.
+2.	Global discoverability and global live-location sharing are explicit user preferences.
+3.	Network membership does not automatically enable location sharing.
+4.	Each network has an independent location-sharing preference for each member.
+5.	Global location sharing being disabled must override all other location-sharing settings.
+6.	Users can stop location sharing at any time.
+7.	Exact coordinates must only be returned to authorised viewers.
+8.	Do not expose phone numbers unless the user has permitted calls and the viewer is authorised.
+9.	Do not return users outside the selected network when network filtering is active.
+10.	Never use stale location updates as if they represent live positions.
+For the hackathon MVP, location updates can be submitted while the application is active. Full background tracking is not required.
+Show a last-updated indicator where location freshness matters.
+________________________________________
+8. Backend Architecture
+Use NestJS as a modular monolith.
+Suggested modules:
+●	AuthModule
+●	UsersModule
+●	ProfilesModule
+●	NetworksModule
+●	MembershipsModule
+●	LocationsModule
+●	DiscoveryModule
+●	MessagingModule
+●	AiDiscoveryModule
+Use REST APIs under /api/v1.
+Essential API Endpoints
+Profiles
+●	GET /users/me
+●	PATCH /users/me
+●	GET /users/:id
+User Preferences
+●	GET /users/me/preferences
+●	PATCH /users/me/preferences
+Networks
+●	POST /networks
+●	GET /networks
+●	GET /networks/:id
+●	POST /networks/:id/join
+●	POST /networks/:id/leave
+●	GET /networks/:id/members
+●	GET /networks/:id/invite
+Location
+●	POST /locations
+●	GET /locations/nearby
+●	GET /networks/:id/locations
+Discovery
+●	GET /discovery/nearby
+●	GET /discovery/networks
+●	POST /discovery/ai
+Messaging
+●	POST /conversations
+●	GET /conversations
+●	GET /conversations/:id/messages
+●	POST /conversations/:id/messages
+Every endpoint returning people or locations must enforce the privacy and membership rules.
+For nearby discovery, use PostGIS spatial queries with a configurable search radius and pagination.
+Do not return all platform users to the client.
+________________________________________
+9. Realtime Behaviour
+The map should feel live, but the MVP must remain achievable.
+Implement location updates through authenticated API requests.
+Use Socket.IO or NestJS WebSockets for distributing authorised location changes if time permits.
+Only broadcast a location update to viewers who are authorised to see that user’s location.
+If realtime implementation threatens delivery, use periodic refresh with a clear freshness indicator rather than delaying the core product.
+________________________________________
+10. Technical Stack
+Mobile
+●	Expo
+●	React Native
+●	TypeScript
+●	Expo Router
+●	react-native-maps
+Web
+●	Next.js App Router
+●	TypeScript
+●	Tailwind CSS
+●	Google Maps JavaScript API
+Backend
+●	NestJS
+●	TypeScript
+●	REST API
+●	Swagger/OpenAPI
+Database
+●	PostgreSQL
+●	PostGIS
+●	Prisma ORM
+Authentication
+●	Better Auth
+●	Email and password authentication
+Realtime
+●	Socket.IO / NestJS WebSockets
+AI
+●	LLM-backed natural-language query interpretation.
+●	Backend-controlled geospatial retrieval.
+●	Context-aware candidate ranking.
+Infrastructure
+●	pnpm workspaces.
+●	Turborepo.
+●	Docker-compatible configuration.
+●	Environment-based secrets and API keys.
+________________________________________
+11. 24-Hour Implementation Priorities
+P0 — Must Work
+1.	Authentication with Better Auth.
+2.	User profile creation and editing.
+3.	Global location visibility preferences.
+4.	Google Maps integration.
+5.	Current location detection.
+6.	Profile-picture map markers.
+7.	Nearby people discovery.
+8.	Person profile preview and contact permissions.
+9.	Public network creation.
+10.	Network discovery and joining.
+11.	Network-specific map filtering.
+12.	Network-specific location-sharing preferences.
+P1 — Complete If Time Permits
+1.	AI natural-language discovery.
+2.	Context-aware candidate ranking.
+3.	Basic direct messaging.
+4.	Network invitation links.
+5.	Realtime location updates.
+Explicitly Out of Scope
+●	Private networks.
+●	Paid subscriptions.
+●	Enterprise workforce management.
+●	External network federation.
+●	Advanced geofencing.
+●	Asset tracking.
+●	Background location tracking.
+●	Voice/video calling infrastructure.
+●	Public content feeds.
+●	Followers, likes and conventional social-media timelines.
+●	Advanced analytics.
+________________________________________
+12. Suggested Implementation Order
+Phase 1 — Foundation
+●	Review the existing monorepo.
+●	Configure database and PostGIS.
+●	Integrate Better Auth.
+●	Implement user profile and preferences.
+Phase 2 — Map and Location
+●	Integrate Google Maps.
+●	Request foreground location permission.
+●	Implement location updates.
+●	Implement nearby user discovery.
+●	Build custom avatar markers and profile previews.
+Phase 3 — Networks
+●	Create public networks.
+●	Discover and join networks.
+●	Add network-specific location-sharing settings.
+●	Implement network-filtered map queries.
+Phase 4 — AI and Communication
+●	Implement natural-language discovery.
+●	Rank matching people using location and profile context.
+●	Implement basic messaging if time permits.
+●	Add permitted call actions.
+Phase 5 — Demo Readiness
+●	Test the global map.
+●	Test network-filtered discovery.
+●	Test privacy and location permissions.
+●	Test account creation and login.
+●	Test on multiple user accounts and devices.
+●	Prepare realistic demonstration users and locations.
+________________________________________
+13. Acceptance Criteria
+The MVP is successful when the following demonstration works:
+1.	User A registers and creates a profile.
+2.	User A enables global location sharing.
+3.	User B registers on another device and enables global location sharing.
+4.	Both users can discover one another on the global map.
+5.	User B selects User A’s marker and sees their profile.
+6.	User B sees only the communication actions User A permits.
+7.	User A creates a public Mechanics Network.
+8.	User B discovers and joins the network.
+9.	User A enables location sharing within the Mechanics Network.
+10.	The network map displays only authorised, location-sharing members.
+11.	Leaving the network removes the user from that network’s map.
+12.	Disabling location sharing removes the user’s live location from discovery.
+13.	AI discovery can interpret a natural-language request and recommend relevant available people.
+________________________________________
+14. Final Product Principle
+Nearo is a map-first network media platform.
+The global map helps people discover who is around them.
+Networks help people filter discovery and find the right category of people faster.
+AI helps people describe what they need and discover the most relevant connections.
+Everything must reinforce this central experience.
+

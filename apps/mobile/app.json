@@ -5,8 +5,15 @@
     "scheme": "nearo",
     "version": "0.1.0",
     "orientation": "portrait",
-    "plugins": ["expo-router"],
-    "ios": { "bundleIdentifier": "com.nearo.app" },
-    "android": { "package": "com.nearo.app" }
+    "plugins": [
+      "expo-router",
+      "expo-status-bar"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.nearo.app"
+    },
+    "android": {
+      "package": "com.nearo.app"
+    }
   }
 }
