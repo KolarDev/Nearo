@@ -1,0 +1,629 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AppState,
+  Alert,
+  Image,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+import MapView, { Marker, UrlTile } from 'react-native-maps';
+import * as Location from 'expo-location';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { api } from '../lib/auth';
+
+type Person = {
+  id: string;
+  name: string;
+  image: string | null;
+  bio: string | null;
+  profession: string | null;
+  latitude: number;
+  longitude: number;
+  recordedAt: string;
+  distanceMeters?: number;
+  allowCalls: boolean;
+  allowDirectMessages: boolean;
+  phoneNumber?: string;
+};
+type Network = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  approvedMemberCount: number;
+  membershipStatus: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  membershipRole: 'ADMIN' | 'MEMBER' | null;
+  shareLocationInNetwork: boolean;
+  pendingRequestCount?: number;
+};
+type Request = { id: string; name: string; profession: string | null };
+type User = { name: string; image?: string | null };
+function distanceMeters(
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number },
+) {
+  const radians = (value: number) => (value * Math.PI) / 180;
+  const dLat = radians(b.latitude - a.latitude),
+    dLng = radians(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(radians(a.latitude)) *
+      Math.cos(radians(b.latitude)) *
+      Math.sin(dLng / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
+}
+const lagos = {
+  latitude: 6.5095,
+  longitude: 3.3711,
+  latitudeDelta: 0.06,
+  longitudeDelta: 0.06,
+};
+export default function Radar({
+  user,
+  onSignOut,
+}: {
+  user: User;
+  onSignOut: () => Promise<void>;
+}) {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ networkId?: string }>();
+  const networkId =
+    typeof params.networkId === 'string' ? params.networkId : undefined;
+  const map = useRef<MapView>(null);
+  const centered = useRef(false);
+  const [coordinate, setCoordinate] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [network, setNetwork] = useState<Network | null>(null);
+  const [selected, setSelected] = useState<Person | null>(null);
+  const [requests, setRequests] = useState<Request[] | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  const [now, setNow] = useState(Date.now());
+  const coordinates = useRef(coordinate);
+  coordinates.current = coordinate;
+  const sharingRef = useRef(sharing);
+  sharingRef.current = sharing;
+  const selectedNetwork = useRef(networkId);
+  selectedNetwork.current = networkId;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      setActive(state === 'active');
+      if (state === 'active') setNow(Date.now());
+    });
+    return () => sub.remove();
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      api<{ shareLocationGlobally: boolean }>('/users/me/preferences')
+        .then((p) => {
+          if (live) setSharing(p.shareLocationGlobally);
+        })
+        .catch((e: unknown) => {
+          if (live)
+            setError(
+              e instanceof Error ? e.message : 'Unable to load settings',
+            );
+        });
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+  useEffect(() => {
+    let live = true;
+    setNetwork(null);
+    setPeople([]);
+    setSelected(null);
+    if (networkId)
+      api<Network>(`/networks/${encodeURIComponent(networkId)}`)
+        .then((n) => {
+          if (live) setNetwork(n);
+        })
+        .catch((e: unknown) => {
+          if (live)
+            setError(e instanceof Error ? e.message : 'Network unavailable');
+        });
+    return () => {
+      live = false;
+    };
+  }, [networkId]);
+  const locate = useCallback(async (recenter = false) => {
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (!permission.granted) {
+      setError('Location permission is off. Enable it to find nearby people.');
+      return null;
+    }
+    const result = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+    const point = {
+      latitude: result.coords.latitude,
+      longitude: result.coords.longitude,
+    };
+    coordinates.current = point;
+    setCoordinate(point);
+    if (recenter || !centered.current) {
+      centered.current = true;
+      map.current?.animateToRegion(
+        { ...point, latitudeDelta: 0.06, longitudeDelta: 0.06 },
+        600,
+      );
+    }
+    if (sharingRef.current && AppState.currentState === 'active')
+      await api('/locations', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...point,
+          accuracy: result.coords.accuracy ?? undefined,
+        }),
+      });
+    return point;
+  }, []);
+  const refresh = useCallback(
+    async (updateLocation = true) => {
+      if (AppState.currentState !== 'active') return;
+      try {
+        const point = updateLocation
+          ? await locate(false)
+          : coordinates.current;
+        const id = selectedNetwork.current;
+        if (id) {
+          const [markers, info] = await Promise.all([
+            api<Person[]>(`/networks/${encodeURIComponent(id)}/locations`),
+            api<Network>(`/networks/${encodeURIComponent(id)}`),
+          ]);
+          if (
+            selectedNetwork.current === id &&
+            AppState.currentState === 'active'
+          ) {
+            setPeople(markers);
+            setNetwork(info);
+          }
+        } else if (point) {
+          const markers = await api<Person[]>(
+            `/discovery/nearby?lat=${point.latitude}&lng=${point.longitude}&radiusMeters=10000&limit=50`,
+          );
+          if (!selectedNetwork.current && AppState.currentState === 'active')
+            setPeople(markers);
+        }
+        setNow(Date.now());
+        setError('');
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Unable to refresh map');
+      }
+    },
+    [locate],
+  );
+  useEffect(() => {
+    if (!active) return;
+    void refresh();
+    const interval = setInterval(() => {
+      void refresh();
+    }, 12000);
+    return () => clearInterval(interval);
+  }, [active, networkId, refresh]);
+  const action = async (path: string, method = 'POST', body?: object) => {
+    setBusy(true);
+    setError('');
+    try {
+      await api(path, {
+        method,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      await refresh(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Action failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openRequests = async () => {
+    if (!networkId) return;
+    try {
+      setRequests(
+        await api<Request[]>(
+          `/networks/${encodeURIComponent(networkId)}/requests`,
+        ),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load requests');
+    }
+  };
+  const decide = async (id: string, decision: 'approve' | 'reject') => {
+    if (!networkId) return;
+    await action(
+      `/networks/${encodeURIComponent(networkId)}/requests/${encodeURIComponent(id)}/${decision}`,
+    );
+    await openRequests();
+  };
+  const age = (date: string) => {
+    const seconds = Math.max(
+      0,
+      Math.floor((now - new Date(date).getTime()) / 1000),
+    );
+    return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m`;
+  };
+  const button = (label: string, onPress: () => void, disabled = false) => (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.button, disabled && { opacity: 0.5 }]}
+    >
+      <Text style={styles.buttonText}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={styles.root}>
+      <MapView
+        ref={map}
+        style={StyleSheet.absoluteFill}
+        initialRegion={lagos}
+        mapType={Platform.OS === 'android' ? 'none' : 'standard'}
+      >
+        <UrlTile
+          urlTemplate="https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
+          maximumZ={19}
+          flipY={false}
+        />
+        {coordinate && (
+          <Marker coordinate={coordinate} title="You">
+            <View style={styles.you}>
+              {user.image ? (
+                <Image source={{ uri: user.image }} style={styles.avatar} />
+              ) : null}
+              <Text style={styles.youText}>You</Text>
+            </View>
+          </Marker>
+        )}
+        {people
+          .filter(
+            (person) =>
+              now - new Date(person.recordedAt).getTime() < 60 * 60 * 1000,
+          )
+          .map((person) => (
+            <Marker
+              key={person.id}
+              coordinate={{
+                latitude: person.latitude,
+                longitude: person.longitude,
+              }}
+              onPress={() => setSelected(person)}
+            >
+              <View style={styles.marker}>
+                {person.image ? (
+                  <Image source={{ uri: person.image }} style={styles.avatar} />
+                ) : (
+                  <Text style={styles.avatarText}>
+                    {person.name.slice(0, 1).toUpperCase()}
+                  </Text>
+                )}
+                <Text numberOfLines={1} style={styles.pill}>
+                  {person.profession || person.name} - {age(person.recordedAt)}
+                </Text>
+              </View>
+            </Marker>
+          ))}
+      </MapView>
+      <View style={styles.top}>
+        <View style={styles.header}>
+          <Text style={styles.heading} numberOfLines={1}>
+            {network
+              ? `${network.name} - ${people.length} live`
+              : `Global Radar - ${people.length} nearby`}
+          </Text>
+          {networkId && (
+            <Text style={styles.link} onPress={() => router.replace('/')}>
+              Back to Global
+            </Text>
+          )}
+        </View>
+        <Pressable
+          style={styles.profile}
+          onPress={() => router.push('/profile')}
+        >
+          {user.image ? (
+            <Image source={{ uri: user.image }} style={styles.avatar} />
+          ) : (
+            <Text style={styles.profileText}>
+              {user.name.slice(0, 1).toUpperCase()}
+            </Text>
+          )}
+        </Pressable>
+      </View>
+      {!sharing && (
+        <Pressable
+          style={styles.notice}
+          onPress={() => router.push('/profile')}
+        >
+          <Text>Location sharing is off. Open settings to be visible.</Text>
+        </Pressable>
+      )}
+      {!!error && (
+        <Text style={styles.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      <View style={styles.bottom}>
+        <Text
+          style={styles.attribution}
+          onPress={() =>
+            void Linking.openURL('https://www.openstreetmap.org/copyright')
+          }
+        >
+          Â© OpenStreetMap contributors | Â© CARTO
+        </Text>
+        {network && (
+          <View style={styles.card}>
+            <Text style={styles.heading}>{network.name}</Text>
+            <Text>
+              {network.category} - {network.approvedMemberCount} members
+            </Text>
+            <Text>{network.description}</Text>
+            {network.membershipStatus === 'APPROVED' ? (
+              <>
+                <View style={styles.row}>
+                  <Text style={{ flex: 1 }}>
+                    Share my live location in this network
+                  </Text>
+                  <Switch
+                    disabled={busy}
+                    value={network.shareLocationInNetwork}
+                    onValueChange={(value) =>
+                      void action(
+                        `/networks/${network.id}/location-preference`,
+                        'PATCH',
+                        { shareLocation: value },
+                      )
+                    }
+                  />
+                </View>
+                {!sharing && (
+                  <Text>
+                    Turn on global location sharing in settings first.
+                  </Text>
+                )}
+                {network.membershipRole === 'ADMIN' &&
+                  button(
+                    `Manage Requests (${network.pendingRequestCount ?? 0})`,
+                    () => void openRequests(),
+                  )}
+                {button(
+                  'Leave network',
+                  () => void action(`/networks/${network.id}/leave`),
+                  busy,
+                )}
+              </>
+            ) : network.membershipStatus === 'PENDING' ? (
+              <Text>Request pending approval</Text>
+            ) : (
+              button(
+                'Request to Join Network',
+                () => void action(`/networks/${network.id}/join`),
+                busy,
+              )
+            )}
+          </View>
+        )}
+        <View style={styles.dock}>
+          {button('Networks', () => router.push('/networks'))}
+          {button('Recenter', () => {
+            void locate(true).catch((e: unknown) =>
+              setError(e instanceof Error ? e.message : 'Location unavailable'),
+            );
+          })}
+          {button('Refresh', () => void refresh())}
+        </View>
+        {button('Sign out', () => void onSignOut())}
+      </View>
+      <Modal
+        visible={!!selected}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelected(null)}
+      >
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            {selected && (
+              <>
+                {selected.image ? (
+                  <Image
+                    source={{ uri: selected.image }}
+                    style={styles.avatar}
+                  />
+                ) : (
+                  <Text style={styles.avatarText}>
+                    {selected.name.slice(0, 1).toUpperCase()}
+                  </Text>
+                )}
+                <Text style={styles.heading}>{selected.name}</Text>
+                <Text>{selected.profession || 'Nearo member'}</Text>
+                <Text>{selected.bio || 'No bio provided.'}</Text>
+                <Text>
+                  {selected.distanceMeters !== undefined
+                    ? `${Math.round(selected.distanceMeters)}m away - `
+                    : coordinate
+                      ? `${Math.round(distanceMeters(coordinate, selected))}m away - `
+                      : ''}
+                  Updated {age(selected.recordedAt)} ago
+                </Text>
+                {selected.allowCalls &&
+                  !!selected.phoneNumber &&
+                  button(
+                    'Call',
+                    () => void Linking.openURL(`tel:${selected.phoneNumber}`),
+                  )}
+                {selected.allowDirectMessages &&
+                  button('Message', () =>
+                    Alert.alert('Messaging', 'Messaging is coming soon.'),
+                  )}
+                {!selected.allowDirectMessages &&
+                  !(selected.allowCalls && selected.phoneNumber) && (
+                    <Text>Direct contact is unavailable.</Text>
+                  )}
+              </>
+            )}
+            {button('Close', () => setSelected(null))}
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={requests !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setRequests(null)}
+      >
+        <View style={styles.overlay}>
+          <View style={styles.sheet}>
+            <Text style={styles.heading}>Join requests</Text>
+            <ScrollView>
+              {requests?.length ? (
+                requests.map((request) => (
+                  <View key={request.id} style={styles.request}>
+                    <Text>
+                      {request.name} - {request.profession || 'Member'}
+                    </Text>
+                    <View style={styles.row}>
+                      {button(
+                        'Approve',
+                        () => void decide(request.id, 'approve'),
+                        busy,
+                      )}
+                      {button(
+                        'Reject',
+                        () => void decide(request.id, 'reject'),
+                        busy,
+                      )}
+                    </View>
+                  </View>
+                ))
+              ) : (
+                <Text>No pending requests.</Text>
+              )}
+            </ScrollView>
+            {button('Close', () => setRequests(null))}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#e2e8f0' },
+  top: {
+    position: 'absolute',
+    top: 54,
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  header: {
+    flex: 1,
+    backgroundColor: 'white',
+    borderRadius: 20,
+    padding: 14,
+    elevation: 4,
+  },
+  heading: { fontSize: 17, fontWeight: '700', color: '#0f172a' },
+  profile: {
+    backgroundColor: '#1d4ed8',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileText: { color: 'white', fontWeight: '700', fontSize: 20 },
+  notice: {
+    position: 'absolute',
+    top: 125,
+    left: 16,
+    right: 16,
+    backgroundColor: '#fef3c7',
+    borderRadius: 12,
+    padding: 10,
+  },
+  error: {
+    position: 'absolute',
+    top: 170,
+    left: 16,
+    right: 16,
+    color: '#991b1b',
+    backgroundColor: '#fff',
+    padding: 8,
+  },
+  bottom: { position: 'absolute', bottom: 24, left: 16, right: 16, gap: 8 },
+  card: { backgroundColor: 'white', borderRadius: 18, padding: 14, gap: 8 },
+  dock: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    backgroundColor: 'white',
+    borderRadius: 30,
+    padding: 5,
+  },
+  button: {
+    backgroundColor: '#1d4ed8',
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  buttonText: { color: 'white', fontWeight: '600' },
+  link: { color: '#1d4ed8', marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  you: {
+    backgroundColor: '#2563eb',
+    borderColor: 'white',
+    borderWidth: 3,
+    borderRadius: 30,
+    padding: 9,
+  },
+  youText: { color: 'white', fontWeight: 'bold' },
+  marker: {
+    alignItems: 'center',
+    backgroundColor: 'white',
+    borderRadius: 24,
+    padding: 3,
+    minWidth: 42,
+  },
+  avatar: { width: 42, height: 42, borderRadius: 21 },
+  avatarText: {
+    width: 42,
+    height: 42,
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    fontWeight: 'bold',
+    color: '#1d4ed8',
+  },
+  pill: { maxWidth: 90, fontSize: 10, color: '#0f172a' },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0006' },
+  sheet: {
+    backgroundColor: 'white',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    gap: 14,
+    maxHeight: '75%',
+  },
+  request: { paddingVertical: 8, gap: 6 },
+  attribution: {
+    color: '#0f172a',
+    backgroundColor: '#fffd',
+    fontSize: 10,
+    alignSelf: 'flex-start',
+  },
+});

@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { apiUrl, authClient } from '../lib/auth';
+import Radar from '../components/Radar';
 
 export default function Home() {
   const { data, isPending } = authClient.useSession();
@@ -44,6 +45,8 @@ export default function Home() {
       setBusy(false);
     }
   }
+  if (!isPending && data?.user)
+    return <Radar user={data.user} onSignOut={signOut} />;
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Nearo</Text>

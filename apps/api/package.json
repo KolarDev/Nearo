@@ -13,7 +13,8 @@
     "db:deploy": "prisma migrate deploy",
     "prebuild": "prisma generate",
     "pretypecheck": "prisma generate",
-    "test": "pnpm run build && node --test test/*.test.cjs"
+    "test": "pnpm run build && node --test test/*.test.cjs",
+    "db:seed": "node --experimental-strip-types prisma/seed.ts"
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.28",

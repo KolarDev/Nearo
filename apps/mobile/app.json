@@ -8,7 +8,13 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Nearo to find nearby people and networks while you use the app."
+        }
+      ]
     ],
     "ios": {
       "bundleIdentifier": "com.nearo.app"

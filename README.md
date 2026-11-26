@@ -83,3 +83,9 @@ The API uses `PORT` (default 3001) and validates its range at startup. Swagger i
 Better Auth exposes Google sign-in under `/api/v1/auth`; email/password is disabled. Profile and preference endpoints require a valid Better Auth session. New preferences default to disabled. Public profiles require global discoverability, never reveal email, and reveal a phone number only when calls are enabled. A valid international number (for example, +2348012345678) is required to enable calls. Setting location preferences does not start location collection or sharing.
 
 Run the API unit tests with `pnpm --filter @nearo/api test`. They use in-memory database doubles; a PostgreSQL-backed and Google OAuth end-to-end check still requires configured services.
+
+## Map and demo networks
+
+After applying the migrations, run `pnpm --filter @nearo/api db:seed` against a **demo-only** database to create four fictional users and two public networks. `SEED_BASE_LAT` and `SEED_BASE_LNG` can override the Yaba coordinates; rerun the seed to refresh demo locations, which expire from maps after 60 minutes. The demo profiles have no Google credentials and cannot sign in. Their phone numbers are placeholders and must not be called. Do not use the seed to create or overwrite real user data.
+
+The mobile app requests foreground location permission. Global location sharing must be enabled in settings before the API accepts updates. The public network map can be viewed without joining; only approved members who opt in to that network and enable global sharing appear on it. The Carto/OpenStreetMap tile layer requires visible attribution. CARTO's current terms may require an API key and keyless tiles may be watermarked; standalone Android native maps may require provider configuration. Check provider terms and platform requirements before deployment.

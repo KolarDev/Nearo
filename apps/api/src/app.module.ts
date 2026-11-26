@@ -2,8 +2,11 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { HealthController } from './health.controller';
 import { UsersController } from './users/users.controller';
+import { LocationsModule } from './locations/locations.module';
+import { NetworksModule } from './networks/networks.module';
+import { DiscoveryModule } from './discovery/discovery.module';
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true })],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), LocationsModule, NetworksModule, DiscoveryModule],
   controllers: [HealthController, UsersController],
 })
 export class AppModule {}

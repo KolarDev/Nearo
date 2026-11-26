@@ -1,3 +1,7 @@
+# Current MVP decisions
+
+Nearo uses Google OAuth only via Better Auth. Authenticated users may discover and view public network maps before joining; membership is requested and then approved or rejected by a network administrator. Location sharing is voluntary: global sharing is the master switch, and network sharing requires approval and a separate opt-in. The MVP uses foreground location updates, polling and visible freshness; stale markers expire after 60 minutes. The mobile map uses react-native-maps and CARTO/OpenStreetMap raster tiles with attribution; Google Maps and Mapbox are possible post-MVP options. Check current CARTO key and usage terms before release. AI discovery, private networks, realtime sockets and messaging are deferred.
+
 NEARO
 Product Requirements Document (PRD)
 Working name: Nearo
@@ -56,7 +60,7 @@ Platform: Mobile-first, with web support
     Public network capabilities:
     ● Free creation.
     ● Network discovery.
-    ● Open membership, approval-based membership or invite-only access.
+    ● Public maps can be viewed without membership; joining requires an administrator-approved request.
     ● Member profiles and interaction.
     ● Location-aware presence.
     ● Community requests and activities.
@@ -226,9 +230,9 @@ Platform: Mobile-first, with web support
     Geospatial: PostGIS
     Live location cache: Redis
     Background jobs: BullMQ
-    Realtime: WebSockets
+    Realtime: foreground polling; WebSockets deferred
     Notifications: FCM / APNs
-    Maps: Mapbox or Google Maps
+    Maps: react-native-maps with CARTO/OpenStreetMap tiles; Mapbox or Google Maps are post-MVP options
     Core backend modules
     ● Identity and authentication.
     ● User profiles.

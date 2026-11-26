@@ -1,3 +1,9 @@
+# Phase 2 decisions (authoritative MVP scope)
+
+Google OAuth via Better Auth is the only sign-in method. Authenticated users can view public network maps without joining. Membership requires a request and administrator approval (PENDING, APPROVED, REJECTED); only approved members may opt in to network location sharing. Global location sharing is the master switch. Global radar also requires global discoverability. Location is collected in the foreground and refreshed with polling; markers older than 60 minutes are not displayed and show their age. WebSockets, AI discovery, private networks and chat are deferred.
+
+The mobile map uses react-native-maps with CARTO Voyager/OpenStreetMap raster tiles and visible attribution; Google Maps or Mapbox are post-MVP provider options. CARTO currently documents API-key and attribution requirements and may watermark keyless tiles. Native provider requirements also apply, particularly for standalone Android builds. Confirm licensing, usage limits and platform setup before public release.
+
 NEARO — TECHNICAL PRODUCT REQUIREMENTS DOCUMENT
 Product: Nearo
  Tagline: Discover what’s around you.
@@ -33,8 +39,8 @@ ________________________________________
 The application should be mobile-first and map-first.
 4.1 Authentication
 Users can:
-●	Register using email and password.
-●	Sign in using email and password.
+●	Register and sign in with Google OAuth through Better Auth.
+●	Google OAuth only (no email/password) are not enabled.
 ●	Sign out.
 ●	Maintain an authenticated session.
 Use Better Auth. Do not build custom authentication logic.
@@ -122,18 +128,18 @@ Users can create public networks by providing:
 ●	Optional geographic coverage or location.
 For this MVP, network creation is public only.
 After creation:
-●	The creator becomes the network owner.
-●	The network receives a shareable invitation link.
+●	The creator becomes an approved network administrator.
+●	Invitation links are a future capability.
 ●	The network becomes discoverable publicly.
-●	Other users can join through discovery or an invitation link.
+●	Any authenticated user can view the public network map without joining; membership requires a request approved by an administrator.
 Private network creation is outside this MVP.
 4.8 Network Membership
 Users can:
 ●	Discover public networks.
 ●	View network details.
-●	Join public networks.
+●	Request membership in public networks; an administrator approves or rejects each request.
 ●	Leave networks.
-●	Share network invitation links.
+●	Invitation links are deferred.
 Network membership must be represented independently of global user identity.
 ________________________________________
 5. AI Features
@@ -190,7 +196,7 @@ Network
 ●	description
 ●	category
 ●	ownerId
-●	inviteCode
+●	invitation links deferred
 ●	isPublic
 ●	createdAt
 ●	updatedAt
@@ -199,7 +205,7 @@ NetworkMembership
 ●	networkId
 ●	userId
 ●	role
-●	joinedAt
+●	status, createdAt and updatedAt
 Enforce uniqueness on networkId and userId.
 NetworkLocationPreference
 ●	id
@@ -295,7 +301,7 @@ ________________________________________
 9. Realtime Behaviour
 The map should feel live, but the MVP must remain achievable.
 Implement location updates through authenticated API requests.
-Use Socket.IO or NestJS WebSockets for distributing authorised location changes if time permits.
+Use foreground polling and explicit freshness indicators for the MVP; WebSockets are deferred.
 Only broadcast a location update to viewers who are authorised to see that user’s location.
 If realtime implementation threatens delivery, use periodic refresh with a clear freshness indicator rather than delaying the core product.
 ________________________________________
@@ -310,7 +316,7 @@ Web
 ●	Next.js App Router
 ●	TypeScript
 ●	Tailwind CSS
-●	Google Maps JavaScript API
+●	Web map parity deferred
 Backend
 ●	NestJS
 ●	TypeScript
@@ -322,9 +328,9 @@ Database
 ●	Prisma ORM
 Authentication
 ●	Better Auth
-●	Email and password authentication
+●	Google OAuth only (no email/password)
 Realtime
-●	Socket.IO / NestJS WebSockets
+●	Foreground polling; WebSockets deferred
 AI
 ●	LLM-backed natural-language query interpretation.
 ●	Backend-controlled geospatial retrieval.
@@ -340,7 +346,7 @@ P0 — Must Work
 1.	Authentication with Better Auth.
 2.	User profile creation and editing.
 3.	Global location visibility preferences.
-4.	Google Maps integration.
+4.	react-native-maps with Carto/OpenStreetMap raster tiles.
 5.	Current location detection.
 6.	Profile-picture map markers.
 7.	Nearby people discovery.
@@ -375,7 +381,7 @@ Phase 1 — Foundation
 ●	Integrate Better Auth.
 ●	Implement user profile and preferences.
 Phase 2 — Map and Location
-●	Integrate Google Maps.
+●	Integrate react-native-maps with Carto/OpenStreetMap raster tiles.
 ●	Request foreground location permission.
 ●	Implement location updates.
 ●	Implement nearby user discovery.

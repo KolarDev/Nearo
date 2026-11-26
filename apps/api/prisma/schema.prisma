@@ -21,6 +21,10 @@ model User {
   sessions Session[]
   accounts Account[]
   preference UserPreference?
+  location LocationUpdate?
+  ownedNetworks Network[]
+  memberships NetworkMembership[]
+  networkLocationPreferences NetworkLocationPreference[]
   @@map("user")
 }
 model Session {
@@ -75,4 +79,69 @@ model UserPreference {
   phoneNumber String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+
+enum NetworkRole {
+  ADMIN
+  MEMBER
+}
+
+enum MembershipStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model LocationUpdate {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  latitude Float
+  longitude Float
+  accuracy Float?
+  recordedAt DateTime @default(now())
+  point Unsupported("geography(Point,4326)")?
+}
+
+model Network {
+  id String @id @default(cuid())
+  name String
+  description String
+  category String
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  isPublic Boolean @default(true)
+  latitude Float?
+  longitude Float?
+  coverageRadiusKm Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  memberships NetworkMembership[]
+  locationPreferences NetworkLocationPreference[]
+}
+
+model NetworkMembership {
+  id String @id @default(cuid())
+  networkId String
+  userId String
+  network Network @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role NetworkRole @default(MEMBER)
+  status MembershipStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([networkId, userId])
+  @@index([networkId, status])
+}
+
+model NetworkLocationPreference {
+  id String @id @default(cuid())
+  networkId String
+  userId String
+  network Network @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shareLocation Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  @@unique([networkId, userId])
 }
