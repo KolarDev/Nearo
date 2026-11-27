@@ -396,3 +396,12 @@ Networks help people filter discovery and find the right category of people fast
 The AI preview illustrates how future discovery could help people describe what they need.
 Everything must reinforce this central experience.
 
+
+
+## Phase 4 implementation and operational boundaries
+
+PHEARTS + XB positioning: Social Services (S), Payments (P, Interswitch IPG), and AI. Free / Pro / Plus permit 1 / 5 / 25 owned public networks respectively. Pro and Plus expose the existing simulated AI and radar previews. Plus displays a subscriber badge; it is not identity or professional verification. Pro is NGN 2,500 and Plus NGN 6,500 per 30 days by default; server configuration controls kobo amounts. Other usage limits are not implemented.
+
+The authenticated API creates a pending payment with a random reference and server-determined amount. A time-limited server checkout page submits an Interswitch Web Checkout POST form. Client redirects never grant access: the server requeries Interswitch and checks successful response, reference and amount before an atomic, idempotent 30-day activation. Authenticated owners may retry verification; signed webhooks use HMAC-SHA512 of the raw body and also requery the provider. Provider outages and pending responses do not activate a plan. Simulated and provider sandbox transactions are marked as test and cannot grant production entitlements. Late lower-tier payments against active Plus require manual reconciliation. No auto-renewal, refund processing, or automatic reconciliation worker is implemented.
+
+AI Smart Discovery and Proximity Radar remain local UI simulations without LLM calls, geofencing, or delivered background alerts. Real-time map interpretation and live AI chat guiding users to their destination are **future post-hackathon roadmap items only**, not part of the current build.

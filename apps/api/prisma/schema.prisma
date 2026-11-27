@@ -28,6 +28,8 @@ model User {
   conversationsAsOne Conversation[] @relation("ParticipantOne")
   conversationsAsTwo Conversation[] @relation("ParticipantTwo")
   sentMessages Message[]
+  subscription UserSubscription?
+  paymentTransactions PaymentTransaction[]
   @@map("user")
 }
 model Session {
@@ -174,4 +176,57 @@ model Message {
   createdAt DateTime @default(now())
   readAt DateTime?
   @@index([conversationId, createdAt])
+}
+
+
+enum SubscriptionTier {
+  FREE
+  PRO
+  PLUS
+}
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+}
+enum PaidTier {
+  PRO
+  PLUS
+}
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model UserSubscription {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tier SubscriptionTier @default(FREE)
+  isMock Boolean @default(false)
+  isTest Boolean @default(false)
+  status SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime @default(now())
+  currentPeriodEnd DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+model PaymentTransaction {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reference String @unique
+  planTier PaidTier
+  amountKobo Int
+  isMock Boolean @default(false)
+  isTest Boolean @default(false)
+  currency String @default("NGN")
+  status PaymentStatus @default(PENDING)
+  provider String @default("INTERSWITCH_IPG")
+  providerResponse Json?
+  verifiedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId, createdAt])
 }

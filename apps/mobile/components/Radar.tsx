@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
+  Alert,
   Image,
   Linking,
   Modal,
@@ -32,6 +33,7 @@ type Person = {
   recordedAt: string;
   distanceMeters?: number;
   allowCalls: boolean;
+  verifiedBadge?: boolean;
   allowDirectMessages: boolean;
   phoneNumber?: string;
 };
@@ -94,6 +96,27 @@ export default function Radar({
   const [busy, setBusy] = useState(false);
   const [unread, setUnread] = useState(0);
   const [aiOpen, setAiOpen] = useState(false);
+  const [tier, setTier] = useState<'FREE' | 'PRO' | 'PLUS'>('FREE');
+  const [periodEnd, setPeriodEnd] = useState<string | null>(null);
+  const openPremium = (feature: 'ai' | 'radar') => {
+    if (
+      tier === 'FREE' ||
+      !periodEnd ||
+      new Date(periodEnd).getTime() <= Date.now()
+    ) {
+      Alert.alert(
+        'Nearo Pro preview',
+        'Choose Pro or Plus to access this simulated preview.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'View plans', onPress: () => router.push('/plans') },
+        ],
+      );
+      return;
+    }
+    if (feature === 'ai') setAiOpen(true);
+    else setProximityOpen(true);
+  };
   const [proximityOpen, setProximityOpen] = useState(false);
   const [demoPin, setDemoPin] = useState<{
     name: string;
@@ -168,6 +191,22 @@ export default function Radar({
   useFocusEffect(
     useCallback(() => {
       let live = true;
+      api<{
+        activeTier: 'FREE' | 'PRO' | 'PLUS';
+        currentPeriodEnd: string | null;
+      }>('/billing/subscription')
+        .then((result) => {
+          if (live) {
+            setTier(result.activeTier);
+            setPeriodEnd(result.currentPeriodEnd);
+          }
+        })
+        .catch(() => {
+          if (live) {
+            setTier('FREE');
+            setPeriodEnd(null);
+          }
+        });
       api<{ shareLocationGlobally: boolean }>('/users/me/preferences')
         .then((p) => {
           if (live) setSharing(p.shareLocationGlobally);
@@ -406,6 +445,7 @@ export default function Radar({
                   </Text>
                 )}
                 <Text numberOfLines={1} style={styles.pill}>
+                  {person.verifiedBadge ? 'Plus - ' : ''}
                   {person.profession || person.name} - {age(person.recordedAt)}
                 </Text>
               </View>
@@ -456,7 +496,7 @@ export default function Radar({
         {!networkId && (
           <Pressable
             accessibilityRole="button"
-            onPress={() => setAiOpen(true)}
+            onPress={() => openPremium('ai')}
             style={styles.previewPill}
           >
             <Text style={styles.previewPillText}>Ask AI / Preview</Text>
@@ -464,7 +504,7 @@ export default function Radar({
         )}
         <Pressable
           accessibilityRole="button"
-          onPress={() => setProximityOpen(true)}
+          onPress={() => openPremium('radar')}
           style={styles.previewPill}
         >
           <Text style={styles.previewPillText}>Proximity Radar</Text>
@@ -612,6 +652,11 @@ export default function Radar({
                   </Text>
                 )}
                 <Text style={styles.heading}>{selected.name}</Text>
+                {selected.verifiedBadge && (
+                  <Text style={styles.link}>
+                    Plus subscriber - not identity verified
+                  </Text>
+                )}
                 <Text>{selected.profession || 'Nearo member'}</Text>
                 <Text>{selected.bio || 'No bio provided.'}</Text>
                 <Text>

@@ -288,3 +288,12 @@ Platform: Mobile-first, with web support
     Its purpose is to make the physical world more discoverable and connected.
     People should open Nearo because they want to find someone, get help, discover a community, locate a resource or coordinate something happening around them.
     Nearo — Discover what’s around you.
+
+
+## Phase 4: plans, payments, and roadmap
+
+Nearo's PHEARTS + XB positioning combines Social Services (S), Payments (P, Interswitch IPG), and AI previews. Nearo Free supports core maps, networks and messaging and allows one created public network. Nearo Pro costs NGN 2,500 per 30 days and allows five created networks and access to AI Smart Discovery and Proximity Radar previews. Nearo Plus costs NGN 6,500 per 30 days and allows 25 created networks, the same previews and a Plus subscriber badge. The badge represents a paid subscription, not verified identity, professional qualification or business credentials. Other higher usage allowances are a future product decision, not enforced today.
+
+Interswitch Web Checkout uses minor units (kobo); subscription value is activated only after the server checks the transaction reference, response and amount directly with Interswitch. Signed notifications are reverified and processing is idempotent. The local mock is a simulation, not a payment. Purchases cover 30 days and do not auto-renew. AI discovery and proximity radar remain local UI simulations: no AI inference, geofencing or actual alerts are implemented.
+
+**Future / post-hackathon only:** real-time map interpretation and live AI chat guiding users to their destination. Neither is in the current build.

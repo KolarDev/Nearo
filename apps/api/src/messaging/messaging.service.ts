@@ -6,12 +6,14 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../database';
+import { badgeSelect, withBadge } from '../billing/plans';
 
 const basicProfile = {
   id: true,
   name: true,
   image: true,
   profession: true,
+  subscription: { select: badgeSelect },
 } as const;
 @Injectable()
 export class MessagingService {
@@ -36,7 +38,7 @@ export class MessagingService {
       throw new ForbiddenException('This user does not accept direct messages');
     const { preference, ...user } = recipient;
     return {
-      ...user,
+      ...withBadge(user),
       allowDirectMessages: preference.allowDirectMessages,
       allowCalls: preference.allowCalls,
       ...(preference.allowCalls && preference.phoneNumber
@@ -128,10 +130,11 @@ export class MessagingService {
     return conversations.map((item) => ({
       id: item.id,
       updatedAt: item.updatedAt,
-      otherUser:
+      otherUser: withBadge(
         item.participantOneId === userId
           ? item.participantTwo
           : item.participantOne,
+      ),
       lastMessage: item.messages[0] ?? null,
       unreadCount: item._count.messages,
     }));

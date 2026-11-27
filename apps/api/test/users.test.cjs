@@ -108,7 +108,14 @@ test('Better Auth user creation hook provisions restrictive preferences', async 
     process.env[key] = value;
   const instance = auth.createAuth();
   const calls = [];
+  const subscriptionCalls = [];
   database.prisma = {
+    userSubscription: {
+      upsert: async (args) => {
+        subscriptionCalls.push(args);
+        return { tier: 'FREE', ...args.create };
+      },
+    },
     userPreference: {
       upsert: async (args) => {
         calls.push(args);
@@ -117,6 +124,20 @@ test('Better Auth user creation hook provisions restrictive preferences', async 
     },
   };
   await instance.options.databaseHooks.user.create.after({ id: 'new-user' });
+  assert.deepEqual(subscriptionCalls, [
+    {
+      where: { userId: 'new-user' },
+      create: { userId: 'new-user' },
+      update: {},
+    },
+  ]);
+  const subscriptionModel = Prisma.dmmf.datamodel.models.find(
+    (item) => item.name === 'UserSubscription',
+  );
+  assert.equal(
+    subscriptionModel.fields.find((field) => field.name === 'tier').default,
+    'FREE',
+  );
   assert.deepEqual(calls, [
     {
       where: { userId: 'new-user' },

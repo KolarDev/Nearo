@@ -26,7 +26,15 @@ async function bootstrap() {
     }
     next();
   });
-  app.use(json(), urlencoded({ extended: true }));
+  app.use(
+    json({
+      verify: (req, _res, body) => {
+        if (req.url?.split('?')[0] === '/api/v1/billing/webhook')
+          (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(body);
+      },
+    }),
+    urlencoded({ extended: true }),
+  );
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({

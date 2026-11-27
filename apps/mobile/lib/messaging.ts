@@ -9,6 +9,7 @@ export type Conversation = {
     name: string;
     image: string | null;
     profession: string | null;
+    verifiedBadge?: boolean;
   };
   lastMessage: {
     id: string;

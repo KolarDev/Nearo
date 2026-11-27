@@ -14,6 +14,7 @@ import type { Request } from 'express';
 import { getAuth } from '../auth';
 import { prisma } from '../database';
 import { UpdatePreferencesDto, UpdateProfileDto } from './dto';
+import { badgeSelect, withBadge } from '../billing/plans';
 
 @Controller('users')
 export class UsersController {
@@ -40,6 +41,7 @@ export class UsersController {
         name: true,
         email: true,
         emailVerified: true,
+        subscription: { select: badgeSelect },
         image: true,
         bio: true,
         profession: true,
@@ -49,7 +51,7 @@ export class UsersController {
       },
     });
     if (!user) throw new NotFoundException('User not found');
-    return { ...user, preferences: await this.preferences(id) };
+    return { ...withBadge(user), preferences: await this.preferences(id) };
   }
   @Patch('me') async update(
     @Req() req: Request,
@@ -118,6 +120,7 @@ export class UsersController {
         bio: true,
         profession: true,
         interests: true,
+        subscription: { select: badgeSelect },
         preference: {
           select: {
             discoverableGlobally: true,
@@ -132,6 +135,7 @@ export class UsersController {
       throw new NotFoundException('User not found');
     return {
       id: user.id,
+      verifiedBadge: withBadge(user).verifiedBadge,
       name: user.name,
       image: user.image,
       bio: user.bio,

@@ -1,4 +1,4 @@
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,6 +21,7 @@ type Preferences = {
 };
 type Profile = {
   name: string;
+  verifiedBadge: boolean;
   bio: string | null;
   profession: string | null;
   interests: string[];
@@ -28,6 +29,7 @@ type Profile = {
   preferences: Preferences;
 };
 export default function ProfileScreen() {
+  const router = useRouter();
   const { data, isPending } = authClient.useSession();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [interests, setInterests] = useState('');
@@ -153,6 +155,15 @@ export default function ProfileScreen() {
           )
         ) : (
           <>
+            {profile.verifiedBadge && (
+              <Text style={styles.heading}>
+                Plus subscriber - not identity verified
+              </Text>
+            )}
+            <Button
+              title="Subscription & Plans"
+              onPress={() => router.push('/plans')}
+            />
             {field('Name', profile.name, (v) =>
               setProfile({ ...profile, name: v }),
             )}

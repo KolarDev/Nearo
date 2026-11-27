@@ -6,6 +6,12 @@ import {
 } from '@nestjs/common';
 import { prisma } from '../database';
 import { CreateNetworkDto, NetworkQueryDto } from './networks.dto';
+import {
+  badgeSelect,
+  effectiveTier,
+  limits,
+  withBadge,
+} from '../billing/plans';
 
 const profile = {
   id: true,
@@ -14,6 +20,7 @@ const profile = {
   bio: true,
   profession: true,
   interests: true,
+  subscription: { select: badgeSelect },
 } as const;
 @Injectable()
 export class NetworksService {
@@ -38,6 +45,19 @@ export class NetworksService {
         'Latitude and longitude must be provided together',
       );
     return prisma.$transaction(async (tx) => {
+      // Lock the owner so concurrent creates cannot bypass the tier cap.
+      await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
+      const subscription = await tx.userSubscription.findUnique({
+        where: { userId },
+      });
+      const tier = effectiveTier(subscription);
+      const count = await tx.network.count({
+        where: { ownerId: userId, isPublic: true },
+      });
+      if (count >= limits[tier].maxNetworks)
+        throw new ForbiddenException(
+          `Your ${tier} plan allows ${limits[tier].maxNetworks} public networks. Upgrade to create more.`,
+        );
       const network = await tx.network.create({
         data: { ...dto, ownerId: userId },
       });
@@ -133,7 +153,10 @@ export class NetworksService {
       select: { user: { select: profile } },
       take: 100,
     });
-    return { ...network, members: members.map((member) => member.user) };
+    return {
+      ...network,
+      members: members.map((member) => withBadge(member.user)),
+    };
   }
   async join(id: string, userId: string) {
     await this.publicNetwork(id);
@@ -185,7 +208,10 @@ export class NetworksService {
       orderBy: { createdAt: 'asc' },
       select: { createdAt: true, user: { select: profile } },
     });
-    return requests.map(({ user, createdAt }) => ({ ...user, createdAt }));
+    return requests.map(({ user, createdAt }) => ({
+      ...withBadge(user),
+      createdAt,
+    }));
   }
   async decide(
     id: string,
@@ -279,10 +305,14 @@ export class NetworksService {
             {
               ...Object.fromEntries(
                 Object.entries(user).filter(
-                  ([key]) => key !== 'location' && key !== 'preference',
+                  ([key]) =>
+                    key !== 'location' &&
+                    key !== 'preference' &&
+                    key !== 'subscription',
                 ),
               ),
               ...user.location,
+              verifiedBadge: withBadge(user).verifiedBadge,
               allowCalls: user.preference.allowCalls,
               allowDirectMessages: user.preference.allowDirectMessages,
               ...(user.preference.allowCalls && user.preference.phoneNumber

@@ -6,6 +6,7 @@ import { LocationsModule } from './locations/locations.module';
 import { NetworksModule } from './networks/networks.module';
 import { DiscoveryModule } from './discovery/discovery.module';
 import { MessagingModule } from './messaging/messaging.module';
+import { BillingModule } from './billing/billing.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -13,6 +14,7 @@ import { MessagingModule } from './messaging/messaging.module';
     NetworksModule,
     DiscoveryModule,
     MessagingModule,
+    BillingModule,
   ],
   controllers: [HealthController, UsersController],
 })

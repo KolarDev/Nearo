@@ -21,7 +21,12 @@ function setup() {
   const key = (id, userId) => `${id}:${userId}`;
   const tx = {
     $queryRaw: async () => [],
+    userSubscription: { findUnique: async () => null },
     network: {
+      count: async ({ where }) =>
+        [...networks.values()].filter(
+          (n) => n.ownerId === where.ownerId && n.isPublic,
+        ).length,
       create: async ({ data }) => {
         const value = { id: 'n1', isPublic: true, ...data };
         networks.set(value.id, value);

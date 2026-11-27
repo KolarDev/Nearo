@@ -93,3 +93,10 @@ The mobile app requests foreground location permission. Global location sharing 
 ## Demo inbox
 
 The demo seed also adds a conversation between fictional demo users. To populate the inbox of a real signed-in test account in a **demo-only** database, set `SEED_INBOX_USER_ID` to that existing user's ID before running `pnpm --filter @nearo/api db:seed`. The seeded sender is fictional and cannot reply. The notification sheet contains local samples only and does not deliver notifications.
+
+
+### Subscriptions and Interswitch setup
+
+Apply the Prisma migrations before starting the API. Configure the Interswitch variables shown in the root and API `.env.example`: merchant code, pay item ID, checkout and verification URLs, NGN currency 566, plan amounts in kobo, and a separate webhook secret. For local simulation, set `NODE_ENV=development` and `INTERSWITCH_SANDBOX_MOCK=true`; a simulated transaction never charges money. Test/sandbox purchases are excluded from production entitlements. Production requires `INTERSWITCH_SANDBOX_MOCK=false`, live Interswitch URLs and credentials, a public HTTPS `BETTER_AUTH_URL`, and a strong `INTERSWITCH_WEBHOOK_SECRET`. The Compose production stack also requires those settings; its sandbox example URLs are not suitable for production.
+
+Register the public checkout return URL (`INTERSWITCH_REDIRECT_URL`, or `/api/v1/billing/return` on `BETTER_AUTH_URL`) with Interswitch, and configure its webhook to POST to `/api/v1/billing/webhook` using the matching HMAC-SHA512 secret. Confirm gateway onboarding, response format and webhook configuration with Interswitch before accepting live payments. An authenticated user can retry a pending verification in Plans; provider callbacks alone never activate a subscription. Purchases cover 30 days, with no automatic renewal. A Plus badge identifies a subscriber and does not attest identity or professional credentials. Pro/Plus AI and radar are local simulations, not operational AI or alerts.

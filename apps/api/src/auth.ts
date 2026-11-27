@@ -43,6 +43,11 @@ export function createAuth() {
               create: { userId: user.id },
               update: {},
             });
+            await prisma.userSubscription.upsert({
+              where: { userId: user.id },
+              create: { userId: user.id },
+              update: {},
+            });
           },
         },
       },

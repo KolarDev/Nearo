@@ -69,7 +69,10 @@ export default function Inbox() {
               )}
               <View style={styles.body}>
                 <View style={styles.row}>
-                  <Text style={styles.name}>{item.otherUser.name}</Text>
+                  <Text style={styles.name}>
+                    {item.otherUser.name}
+                    {item.otherUser.verifiedBadge ? ' - Plus' : ''}
+                  </Text>
                   <Text style={styles.muted}>
                     {relativeTime(
                       item.lastMessage?.createdAt ?? item.updatedAt,
