@@ -1,6 +1,6 @@
 # Phase 2 decisions (authoritative MVP scope)
 
-Google OAuth via Better Auth is the only sign-in method. Authenticated users can view public network maps without joining. Membership requires a request and administrator approval (PENDING, APPROVED, REJECTED); only approved members may opt in to network location sharing. Global location sharing is the master switch. Global radar also requires global discoverability. Location is collected in the foreground and refreshed with polling; markers older than 60 minutes are not displayed and show their age. One-to-one messaging and an inbox are part of the MVP, using foreground polling. Notifications are local UI placeholders without a notification backend. WebSockets, AI discovery, private networks and group chat are deferred.
+Google OAuth via Better Auth is the only sign-in method. Authenticated users can view public network maps without joining. Membership requires a request and administrator approval (PENDING, APPROVED, REJECTED); only approved members may opt in to network location sharing. Global location sharing is the master switch. Global radar also requires global discoverability. Location is collected in the foreground and refreshed with polling; markers older than 60 minutes are not displayed and show their age. One-to-one messaging and an inbox are part of the MVP, using foreground polling. Notifications are local UI placeholders without a notification backend. AI Smart Discovery and Proximity Radar are UI-only Nearo Pro previews using local mock state, with no AI service, backend endpoints, real geofencing, background monitoring or subscription enforcement. Live AI discovery, persistent radar, WebSockets, private networks and group chat are deferred.
 
 The mobile map uses react-native-maps with CARTO Voyager/OpenStreetMap raster tiles and visible attribution; Google Maps or Mapbox are post-MVP provider options. CARTO currently documents API-key and attribution requirements and may watermark keyless tiles. Native provider requirements also apply, particularly for standalone Android builds. Confirm licensing, usage limits and platform setup before public release.
 
@@ -21,7 +21,7 @@ Nearo is not a conventional social media platform. It is built around discoverin
 People often need to find someone nearby who can provide a particular service, assistance or opportunity. However, existing platforms organise discovery around content feeds, followers, groups or business listings rather than the actual people and networks around a user’s location.
 Finding a relevant person can require searching multiple platforms or relying on personal referrals.
 Nearo addresses this by providing a location-aware network media platform where users can discover nearby people and filter discovery through purpose-driven public networks.
-AI enhances this experience through intelligent local discovery and context-aware matching, helping users identify the most relevant people based on their needs, location and available profile information.
+The MVP includes a simulated AI discovery preview; real intelligent local discovery is future work.
 3. Proposed Solution
 Nearo provides a live, interactive map showing people who have explicitly opted into location sharing.
 Users can:
@@ -32,7 +32,7 @@ Users can:
 ●	See only participating members who have enabled location sharing within that network.
 ●	Contact people through permitted communication channels.
 ●	Create and join public networks.
-AI enhances discovery by allowing users to describe what they need naturally and helping identify the most relevant nearby individuals.
+A local AI preview demonstrates natural-language discovery using fictional examples; it does not identify real nearby people.
 The map and network model remain the foundation of the product.
 ________________________________________
 4. Core UI and Navigation
@@ -142,33 +142,10 @@ Users can:
 ●	Invitation links are deferred.
 Network membership must be represented independently of global user identity.
 ________________________________________
-5. AI Features
-AI must enhance the existing discovery experience without changing the core product.
-5.1 Intelligent Local Discovery
-Users can describe the person, service or opportunity they need in natural language.
-Example:
-“I need a mechanic nearby who can repair a Toyota Camry.”
-The AI interprets the request and extracts relevant discovery criteria:
-●	Profession or service.
-●	Location context.
-●	Relevant skills or interests.
-●	Additional constraints expressed by the user.
-It then uses the platform’s existing people and network data to retrieve relevant candidates.
-5.2 Context-Aware Matching
-The system ranks relevant candidates using:
-●	Relevance to the user’s request.
-●	Distance.
-●	Profile information.
-●	Network membership.
-●	Availability of permitted contact methods.
-●	Location-sharing and discoverability permissions.
-Results should be explainable through simple reasons such as:
-●	Closest matching professional.
-●	Member of a relevant network.
-●	Matches the requested service.
-AI must not bypass network access or privacy rules.
-Implementation principle: AI interprets and ranks. The backend retrieves authorised data and enforces all permissions.
-AI discovery is an enhancement to the existing search experience, not a replacement for the map.
+5. Nearo Pro preview features
+AI Smart Discovery is a UI-only demonstration: sample prompts show simulated match cards, scores, explanations, distances and example map pins. Results are not real people or live search results.
+Proximity Radar is a UI-only demonstration: example rules can be created, toggled and deleted in local session state. A presenter can simulate an in-app alert and local notification item. No rule monitors location, persists across sessions, or invokes geofencing, an LLM, or a backend service.
+Both are positioned for the future Nearo Pro subscription roadmap. Real AI interpretation, backend-authorized matching, location-based alerts, subscription billing and enforcement are future work; privacy rules must be enforced in those implementations.
 ________________________________________
 6. Functional Data Model
 Implement the minimum relational model required for this MVP.
@@ -410,12 +387,12 @@ The MVP is successful when the following demonstration works:
 10.	The network map displays only authorised, location-sharing members.
 11.	Leaving the network removes the user from that network’s map.
 12.	Disabling location sharing removes the user’s live location from discovery.
-13.	AI discovery can interpret a natural-language request and recommend relevant available people.
+13.	The AI preview displays clearly labeled simulated examples; live AI discovery is future work.
 ________________________________________
 14. Final Product Principle
 Nearo is a map-first network media platform.
 The global map helps people discover who is around them.
 Networks help people filter discovery and find the right category of people faster.
-AI helps people describe what they need and discover the most relevant connections.
+The AI preview illustrates how future discovery could help people describe what they need.
 Everything must reinforce this central experience.
 

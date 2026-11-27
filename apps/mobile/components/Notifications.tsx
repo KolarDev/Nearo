@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -27,11 +27,25 @@ const samples = [
     time: '1h ago',
   },
 ];
-export default function Notifications() {
+export type SimulatedNotification = {
+  id: string;
+  title: string;
+  detail: string;
+  time: string;
+  unread: boolean;
+};
+export default function Notifications({
+  simulatedAlert,
+}: {
+  simulatedAlert: SimulatedNotification | null;
+}) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(
     samples.map((sample) => ({ ...sample, unread: true })),
   );
+  useEffect(() => {
+    if (simulatedAlert) setItems((current) => [simulatedAlert, ...current]);
+  }, [simulatedAlert]);
   const count = items.filter((item) => item.unread).length;
   return (
     <>

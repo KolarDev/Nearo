@@ -16,7 +16,9 @@ import MapView, { Marker, UrlTile } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { api } from '../lib/auth';
-import Notifications from './Notifications';
+import Notifications, { type SimulatedNotification } from './Notifications';
+import SmartDiscovery, { type PreviewMatch } from './SmartDiscovery';
+import ProximityRadar from './ProximityRadar';
 import { type Conversation, useForegroundPolling } from '../lib/messaging';
 
 type Person = {
@@ -91,6 +93,55 @@ export default function Radar({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [proximityOpen, setProximityOpen] = useState(false);
+  const [demoPin, setDemoPin] = useState<{
+    name: string;
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [simulatedAlert, setSimulatedAlert] =
+    useState<SimulatedNotification | null>(null);
+  const [demoBanner, setDemoBanner] = useState('');
+  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const alertCounter = useRef(0);
+  useEffect(
+    () => () => {
+      if (bannerTimer.current) clearTimeout(bannerTimer.current);
+    },
+    [],
+  );
+  const viewExample = (match: PreviewMatch) => {
+    const origin = coordinates.current ?? lagos;
+    const point = {
+      name: match.name,
+      latitude: origin.latitude + match.latitudeOffset,
+      longitude: origin.longitude + match.longitudeOffset,
+    };
+    setDemoPin(point);
+    map.current?.animateToRegion(
+      {
+        latitude: point.latitude,
+        longitude: point.longitude,
+        latitudeDelta: 0.025,
+        longitudeDelta: 0.025,
+      },
+      600,
+    );
+  };
+  const simulateAlert = (prompt: string, radius: string) => {
+    const message = `Simulated match: ${prompt} (${radius})`;
+    setSimulatedAlert({
+      id: `radar-${++alertCounter.current}`,
+      title: 'Simulated proximity alert',
+      detail: message,
+      time: 'Just now',
+      unread: true,
+    });
+    setDemoBanner(message);
+    if (bannerTimer.current) clearTimeout(bannerTimer.current);
+    bannerTimer.current = setTimeout(() => setDemoBanner(''), 5000);
+  };
   useForegroundPolling(async () => {
     try {
       const items = await api<Conversation[]>('/conversations');
@@ -137,6 +188,7 @@ export default function Radar({
     setNetwork(null);
     setPeople([]);
     setSelected(null);
+    setDemoPin(null);
     if (networkId)
       api<Network>(`/networks/${encodeURIComponent(networkId)}`)
         .then((n) => {
@@ -317,6 +369,20 @@ export default function Radar({
             </View>
           </Marker>
         )}
+        {demoPin && !networkId && (
+          <Marker
+            coordinate={{
+              latitude: demoPin.latitude,
+              longitude: demoPin.longitude,
+            }}
+            title={`Example: ${demoPin.name}`}
+            description="Simulated preview - not a live user"
+          >
+            <View style={styles.demoMarker}>
+              <Text style={styles.demoMarkerText}>EXAMPLE</Text>
+            </View>
+          </Marker>
+        )}
         {people
           .filter(
             (person) =>
@@ -359,7 +425,7 @@ export default function Radar({
             </Text>
           )}
         </View>
-        <Notifications />
+        <Notifications simulatedAlert={simulatedAlert} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Inbox, ${unread} unread`}
@@ -386,6 +452,45 @@ export default function Radar({
           )}
         </Pressable>
       </View>
+      <View style={styles.previewControls}>
+        {!networkId && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAiOpen(true)}
+            style={styles.previewPill}
+          >
+            <Text style={styles.previewPillText}>Ask AI / Preview</Text>
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setProximityOpen(true)}
+          style={styles.previewPill}
+        >
+          <Text style={styles.previewPillText}>Proximity Radar</Text>
+        </Pressable>
+      </View>
+      {!!demoBanner && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setDemoBanner('')}
+          style={styles.demoBanner}
+        >
+          <Text style={styles.demoBannerTitle}>SIMULATED RADAR ALERT</Text>
+          <Text style={styles.demoBannerText}>{demoBanner}</Text>
+        </Pressable>
+      )}
+      {demoPin && !networkId && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setDemoPin(null)}
+          style={styles.demoPinNotice}
+        >
+          <Text style={styles.demoPinNoticeText}>
+            Example pin: {demoPin.name} - tap to clear
+          </Text>
+        </Pressable>
+      )}
       {!sharing && (
         <Pressable
           style={styles.notice}
@@ -471,6 +576,16 @@ export default function Radar({
         </View>
         {button('Sign out', () => void onSignOut())}
       </View>
+      <SmartDiscovery
+        visible={aiOpen}
+        onClose={() => setAiOpen(false)}
+        onView={viewExample}
+      />
+      <ProximityRadar
+        visible={proximityOpen}
+        onClose={() => setProximityOpen(false)}
+        onSimulate={simulateAlert}
+      />
       <Modal
         visible={!!selected}
         transparent
@@ -615,9 +730,53 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   profileText: { color: 'white', fontWeight: '700', fontSize: 20 },
+  previewControls: {
+    position: 'absolute',
+    top: 112,
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  previewPill: {
+    backgroundColor: '#4c1d95',
+    borderRadius: 20,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  previewPillText: { color: 'white', fontWeight: '700', fontSize: 12 },
+  demoMarker: {
+    backgroundColor: '#6d28d9',
+    borderColor: 'white',
+    borderWidth: 2,
+    borderRadius: 14,
+    padding: 7,
+  },
+  demoMarkerText: { color: 'white', fontSize: 10, fontWeight: '800' },
+  demoBanner: {
+    position: 'absolute',
+    top: 215,
+    left: 16,
+    right: 16,
+    backgroundColor: '#4c1d95',
+    borderRadius: 14,
+    padding: 12,
+  },
+  demoBannerTitle: { color: '#ddd6fe', fontWeight: '800', fontSize: 10 },
+  demoBannerText: { color: 'white', marginTop: 3 },
+  demoPinNotice: {
+    position: 'absolute',
+    top: 265,
+    left: 16,
+    right: 16,
+    backgroundColor: '#ede9fe',
+    borderRadius: 12,
+    padding: 9,
+  },
+  demoPinNoticeText: { color: '#5b21b6', fontWeight: '600', fontSize: 12 },
   notice: {
     position: 'absolute',
-    top: 125,
+    top: 156,
     left: 16,
     right: 16,
     backgroundColor: '#fef3c7',
@@ -626,7 +785,7 @@ const styles = StyleSheet.create({
   },
   error: {
     position: 'absolute',
-    top: 170,
+    top: 205,
     left: 16,
     right: 16,
     color: '#991b1b',
