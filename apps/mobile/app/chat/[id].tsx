@@ -47,7 +47,7 @@ export default function Chat() {
   };
   useForegroundPolling(load);
   if (isPending) return <ActivityIndicator style={{ flex: 1 }} />;
-  if (!data?.user) return <Redirect href="/" />;
+  if (!data?.user) return <Redirect href="/signin" />;
   const send = async () => {
     if (!id || !text.trim() || busy) return;
     setBusy(true);

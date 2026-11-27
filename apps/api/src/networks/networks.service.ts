@@ -95,7 +95,7 @@ export class NetworksService {
       take: 100,
       include: {
         memberships: {
-          where: { OR: [{ userId }, { status: 'APPROVED' }] },
+          where: { status: 'APPROVED' },
           select: { userId: true, role: true, status: true },
         },
         locationPreferences: {

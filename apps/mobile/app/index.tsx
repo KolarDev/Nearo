@@ -1,5 +1,5 @@
-import { Link } from 'expo-router';
 import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
   Button,
@@ -8,26 +8,38 @@ import {
   View,
 } from 'react-native';
 import { apiUrl, authClient } from '../lib/auth';
+import { TextInput } from 'react-native';
 import Radar from '../components/Radar';
 
 export default function Home() {
   const { data, isPending } = authClient.useSession();
+  const params = useLocalSearchParams<{ auth?: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [creating, setCreating] = useState(false);
   async function signIn() {
     setBusy(true);
     setError('');
     try {
       if (!apiUrl)
         throw new Error('Set EXPO_PUBLIC_API_URL before signing in.');
-      const result = await authClient.signIn.social({
-        provider: 'google',
-        callbackURL: '/',
-      });
+      const result = creating
+        ? await authClient.signUp.email({
+            email: email.trim(),
+            password,
+            name: name.trim(),
+          })
+        : await authClient.signIn.email({ email: email.trim(), password });
       if (result.error)
-        throw new Error(result.error.message ?? 'Sign-in failed');
+        throw new Error(
+          result.error.message ??
+            (creating ? 'Sign-up failed' : 'Sign-in failed'),
+        );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Sign-in failed');
+      setError(e instanceof Error ? e.message : 'Authentication failed');
     } finally {
       setBusy(false);
     }
@@ -45,38 +57,11 @@ export default function Home() {
       setBusy(false);
     }
   }
-  if (!isPending && data?.user)
-    return <Radar user={data.user} onSignOut={signOut} />;
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Nearo</Text>
-      {isPending ? (
-        <ActivityIndicator />
-      ) : data?.user ? (
-        <>
-          <Text style={styles.text}>Hello, {data.user.name}</Text>
-          <Text style={styles.text}>{data.user.email}</Text>
-          <Link href="/profile" style={styles.link}>
-            Profile & Settings
-          </Link>
-          <Button title="Sign out" onPress={signOut} disabled={busy} />
-        </>
-      ) : (
-        <>
-          <Text style={styles.text}>Sign in to manage your profile.</Text>
-          <Button
-            title={busy ? 'Opening Google?' : 'Continue with Google'}
-            onPress={signIn}
-            disabled={busy}
-          />
-        </>
-      )}
-      {!!error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
-    </View>
+    <Radar
+      user={data?.user ?? { name: 'Guest', image: null }}
+      onSignOut={signOut}
+    />
   );
 }
 const styles = StyleSheet.create({
@@ -92,4 +77,12 @@ const styles = StyleSheet.create({
   text: { fontSize: 16, color: '#334155', textAlign: 'center' },
   link: { color: '#1d4ed8', fontSize: 18, padding: 8 },
   error: { color: '#b91c1c', textAlign: 'center' },
+  input: {
+    backgroundColor: 'white',
+    borderColor: '#94a3b8',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    width: '100%',
+  },
 });

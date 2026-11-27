@@ -49,7 +49,8 @@ type Network = {
   pendingRequestCount?: number;
 };
 type Request = { id: string; name: string; profession: string | null };
-type User = { name: string; image?: string | null };
+type User = { id?: string; name: string; image?: string | null };
+
 function distanceMeters(
   a: { latitude: number; longitude: number },
   b: { latitude: number; longitude: number },
@@ -78,6 +79,14 @@ export default function Radar({
   onSignOut: () => Promise<void>;
 }) {
   const router = useRouter();
+  const signedIn = user.name !== 'Guest';
+  const requireSignIn = () => {
+    if (!signedIn) {
+      router.push('/signin');
+      return false;
+    }
+    return true;
+  };
   const params = useLocalSearchParams<{ networkId?: string }>();
   const networkId =
     typeof params.networkId === 'string' ? params.networkId : undefined;
@@ -99,6 +108,10 @@ export default function Radar({
   const [tier, setTier] = useState<'FREE' | 'PRO' | 'PLUS'>('FREE');
   const [periodEnd, setPeriodEnd] = useState<string | null>(null);
   const openPremium = (feature: 'ai' | 'radar') => {
+    if (!signedIn) {
+      router.push('/signin');
+      return;
+    }
     if (
       tier === 'FREE' ||
       !periodEnd ||
@@ -166,6 +179,7 @@ export default function Radar({
     bannerTimer.current = setTimeout(() => setDemoBanner(''), 5000);
   };
   useForegroundPolling(async () => {
+    if (!signedIn) return;
     try {
       const items = await api<Conversation[]>('/conversations');
       setUnread(items.reduce((count, item) => count + item.unreadCount, 0));
@@ -191,6 +205,10 @@ export default function Radar({
   useFocusEffect(
     useCallback(() => {
       let live = true;
+      if (!signedIn)
+        return () => {
+          live = false;
+        };
       api<{
         activeTier: 'FREE' | 'PRO' | 'PLUS';
         currentPeriodEnd: string | null;
@@ -277,9 +295,10 @@ export default function Radar({
     async (updateLocation = true) => {
       if (AppState.currentState !== 'active') return;
       try {
-        const point = updateLocation
-          ? await locate(false)
-          : coordinates.current;
+        const point =
+          updateLocation && signedIn
+            ? await locate(false)
+            : coordinates.current;
         const id = selectedNetwork.current;
         if (id) {
           const [markers, info] = await Promise.all([
@@ -293,9 +312,9 @@ export default function Radar({
             setPeople(markers);
             setNetwork(info);
           }
-        } else if (point) {
+        } else if (point || !signedIn) {
           const markers = await api<Person[]>(
-            `/discovery/nearby?lat=${point.latitude}&lng=${point.longitude}&radiusMeters=10000&limit=50`,
+            `/discovery/nearby?lat=${(point ?? lagos).latitude}&lng=${(point ?? lagos).longitude}&radiusMeters=10000&limit=50`,
           );
           if (!selectedNetwork.current && AppState.currentState === 'active')
             setPeople(markers);
@@ -317,6 +336,7 @@ export default function Radar({
     return () => clearInterval(interval);
   }, [active, networkId, refresh]);
   const action = async (path: string, method = 'POST', body?: object) => {
+    if (!requireSignIn()) return;
     setBusy(true);
     setError('');
     try {
@@ -351,6 +371,7 @@ export default function Radar({
     await openRequests();
   };
   const startChat = async (person: Person) => {
+    if (!requireSignIn()) return;
     setBusy(true);
     setError('');
     try {
@@ -401,7 +422,7 @@ export default function Radar({
         {coordinate && (
           <Marker coordinate={coordinate} title="You">
             <View style={styles.you}>
-              {user.image ? (
+              {signedIn && user.image ? (
                 <Image source={{ uri: user.image }} style={styles.avatar} />
               ) : null}
               <Text style={styles.youText}>You</Text>
@@ -469,7 +490,9 @@ export default function Radar({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Inbox, ${unread} unread`}
-          onPress={() => router.push('/inbox')}
+          onPress={() => {
+            if (requireSignIn()) router.push('/inbox');
+          }}
           style={styles.inboxIcon}
         >
           <Text style={styles.inboxIconText}>{'\u{1F4AC}'}</Text>
@@ -481,7 +504,10 @@ export default function Radar({
         </Pressable>
         <Pressable
           style={styles.profile}
-          onPress={() => router.push('/profile')}
+          onPress={() => {
+            if (signedIn) router.push('/profile');
+            else router.push('/signin');
+          }}
         >
           {user.image ? (
             <Image source={{ uri: user.image }} style={styles.avatar} />
@@ -534,7 +560,10 @@ export default function Radar({
       {!sharing && (
         <Pressable
           style={styles.notice}
-          onPress={() => router.push('/profile')}
+          onPress={() => {
+            if (signedIn) router.push('/profile');
+            else router.push('/signin');
+          }}
         >
           <Text>Location sharing is off. Open settings to be visible.</Text>
         </Pressable>
@@ -614,7 +643,7 @@ export default function Radar({
           })}
           {button('Refresh', () => void refresh())}
         </View>
-        {button('Sign out', () => void onSignOut())}
+        {signedIn ? button('Sign out', () => void onSignOut()) : null}
       </View>
       <SmartDiscovery
         visible={aiOpen}

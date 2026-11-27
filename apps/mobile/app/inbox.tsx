@@ -33,7 +33,7 @@ export default function Inbox() {
     }
   });
   if (isPending) return <ActivityIndicator style={{ flex: 1 }} />;
-  if (!data?.user) return <Redirect href="/" />;
+  if (!data?.user) return <Redirect href="/signin" />;
   return (
     <>
       <Stack.Screen options={{ headerShown: true, title: 'Inbox' }} />

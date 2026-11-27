@@ -27,12 +27,7 @@ export function createAuth() {
         .map((origin) => origin.trim())
         .filter(Boolean) ?? []),
     ],
-    socialProviders: {
-      google: {
-        clientId: required('GOOGLE_CLIENT_ID'),
-        clientSecret: required('GOOGLE_CLIENT_SECRET'),
-      },
-    },
+    emailAndPassword: { enabled: true, requireEmailVerification: false },
     plugins: [expo()],
     databaseHooks: {
       user: {

@@ -72,7 +72,7 @@ export default function Plans() {
     }, [data?.user?.id, load]),
   );
   if (isPending) return <ActivityIndicator style={{ flex: 1 }} />;
-  if (!data?.user) return <Redirect href="/" />;
+  if (!data?.user) return <Redirect href="/signin" />;
   const verify = async (paymentRef: string) => {
     const result = await api<Verify>('/billing/verify', {
       method: 'POST',

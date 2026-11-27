@@ -55,7 +55,7 @@ export default function ProfileScreen() {
     };
   }, [data?.user?.id]);
   if (isPending) return <ActivityIndicator style={styles.loading} />;
-  if (!data?.user) return <Redirect href="/" />;
+  if (!data?.user) return <Redirect href="/signin" />;
   const field = (
     label: string,
     value: string | null,

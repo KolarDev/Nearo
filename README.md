@@ -44,7 +44,7 @@ Nearo helps people discover nearby people and public communities through a share
 
 ```mermaid
 flowchart LR
-    A[Continue with Google] --> B[Global map]
+    A[Continue with email and password] --> B[Global map]
     B --> C[Person preview]
     C --> D[Message or call<br/>when permitted]
     B --> E[Discover public networks]
@@ -138,10 +138,10 @@ flowchart TB
     Phone[Expo mobile app<br/>React Native + Expo Router]
     Web[Next.js web app<br/>minimal foundation]
     API[NestJS REST API<br/>/api/v1]
-    Auth[Better Auth<br/>Google OAuth]
+    Auth[Better Auth<br/>email and password]
     DB[(PostgreSQL + PostGIS<br/>Prisma)]
     Redis[(Redis<br/>provisioned for future use)]
-    Google[Google OAuth]
+    Google[email and password]
     IPG[Interswitch IPG]
     Tiles[Carto / OpenStreetMap tiles]
     Phone --> API
@@ -189,7 +189,7 @@ nearo/
 - Node.js **22.13 or newer** and pnpm **10.12.1**. With Corepack, enable pnpm using `corepack enable`.
 - Docker Desktop with its engine running, or an existing PostgreSQL database with PostGIS available.
 - An iPhone or Android phone with a compatible Expo Go, or an Android emulator. The iOS simulator and native iOS builds require macOS and Xcode.
-- A Google Cloud OAuth web client for sign-in. The API must be reachable from the device and the Google callback must be configured correctly.
+- A for sign-in. The API must be reachable from the device and the Google callback must be configured correctly.
 - An Interswitch account only if you want to test the real gateway; the local mock needs no merchant credentials.
 
 ### 2. Install and create environment files
@@ -207,15 +207,15 @@ The root `.env` configures Compose; `apps/api/.env` configures the API running o
 
 ### 3. Configure your environment
 
-| File               | Values to set                                                                                                                                                                             |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.env`             | Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` for Docker. Use a unique URL-safe password.                                                                                   |
-| `apps/api/.env`    | Set `DATABASE_URL` with **localhost** and credentials matching the root `.env`, `BETTER_AUTH_SECRET` (at least 32 random characters), `BETTER_AUTH_URL`, and Google client ID and secret. |
-| `apps/mobile/.env` | Set `EXPO_PUBLIC_API_URL` to an API origin reachable from your phone, for example `http://192.168.1.20:3001`. Replace the address with your computer's actual LAN IP.                     |
+| File               | Values to set                                                                                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.env`             | Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` for Docker. Use a unique URL-safe password.                                                               |
+| `apps/api/.env`    | Set `DATABASE_URL` with **localhost** and credentials matching the root `.env`, `BETTER_AUTH_SECRET` (at least 32 random characters), `BETTER_AUTH_URL`, and .        |
+| `apps/mobile/.env` | Set `EXPO_PUBLIC_API_URL` to an API origin reachable from your phone, for example `http://192.168.1.20:3001`. Replace the address with your computer's actual LAN IP. |
 
 For a physical phone, `localhost` refers to the phone itself. The computer and phone must be able to reach one another, and the API port must be allowed through the firewall. Restart Expo after changing its environment variables.
 
-For Google sign-in, register this authorized redirect URI in your Google OAuth web client:
+For Google sign-in, register this authorized redirect URI in your email and password web client:
 
 ```text
 <BETTER_AUTH_URL>/api/v1/auth/callback/google
@@ -266,12 +266,13 @@ Alternatively, `pnpm dev` starts the workspace development tasks together. The A
 
 ## Run a guided local demo
 
-1. **Sign in:** Open the app and choose **Continue with Google**. Complete your profile from the profile control on the map.
-2. **Set privacy:** Turn on global discoverability and global location sharing only if you want to appear on the global map. Allow foreground location permission on the device. Enable calls or messages only if desired.
-3. **Explore:** Open **Networks**, view a public network map, and create a network or submit a join request. Use a second signed-in account to exercise admin approval and member sharing.
-4. **Connect:** Open an eligible person's marker, inspect their profile, and use Message or Call only when their settings expose the action. Reopen conversations from the inbox.
-5. **Try a plan:** Open **Profile & Settings ? Subscription & Plans**, choose Pro or Plus, and confirm the mock payment. Refresh the screen to see the updated plan. The simulation does not charge money.
-6. **Show previews:** Open Smart Discovery or Proximity Radar on Pro/Plus. Their results and alerts are simulated; notification examples are local only.
+1. **Browse as guest:** The app opens directly to the map. Browse nearby public content without creating an account.
+2. **Sign in when needed:** Choose the profile or a protected action, then create an account or sign in with email and password.
+3. **Set privacy:** Turn on global discoverability and global location sharing only if you want to appear on the global map. Allow foreground location permission on the device. Enable calls or messages only if desired.
+4. **Explore:** Open **Networks**, view a public network map, and create a network or submit a join request. Use a second signed-in account to exercise admin approval and member sharing.
+5. **Connect:** Open an eligible person's marker, inspect their profile, and use Message or Call only when their settings expose the action. Reopen conversations from the inbox.
+6. **Try a plan:** Open **Profile & Settings ? Subscription & Plans**, choose Pro or Plus, and confirm the mock payment. Refresh the screen to see the updated plan. The simulation does not charge money.
+7. **Show previews:** Open Smart Discovery or Proximity Radar on Pro/Plus. Their results and alerts are simulated; notification examples are local only.
 
 <details>
 <summary><strong>Optional: populate a demo-only database</strong></summary>
@@ -286,7 +287,7 @@ The seed adds four fictional users, fresh locations near Lagos, two public netwo
 
 ## Run the full API stack with Docker
 
-`compose.yml` runs the API, PostgreSQL/PostGIS, and Redis; web and mobile still run on the host. It uses a separate set of persistent volumes from `compose.dev.yml`. Before starting, configure the root `.env` with container service URLs (`postgres:5432` and `redis:6379`), Google credentials, a strong auth secret, and an appropriate API origin. Because this stack sets `NODE_ENV=production`, mock payments and sandbox provider URLs are not suitable for checkout; configure live payment settings before using it.
+`compose.yml` runs the API, PostgreSQL/PostGIS, and Redis; web and mobile still run on the host. It uses a separate set of persistent volumes from `compose.dev.yml`. Before starting, configure the root `.env` with container service URLs (`postgres:5432` and `redis:6379`), a strong auth secret, and an appropriate API origin. Because this stack sets `NODE_ENV=production`, mock payments and sandbox provider URLs are not suitable for checkout; configure live payment settings before using it.
 
 ```powershell
 docker compose up --build -d
@@ -341,7 +342,7 @@ npx expo export --platform ios
 npx expo export --platform android
 ```
 
-Unit tests use in-memory database doubles; they do not replace a real PostgreSQL migration, Google OAuth test, device test, or live Interswitch integration test. Maps require network access to their tile provider. Check current tile-provider terms, attribution, and native platform requirements before deployment.
+Unit tests use in-memory database doubles; they do not replace a real PostgreSQL migration, email and password test, device test, or live Interswitch integration test. Maps require network access to their tile provider. Check current tile-provider terms, attribution, and native platform requirements before deployment.
 
 ## Troubleshooting
 

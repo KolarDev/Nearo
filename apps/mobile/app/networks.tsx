@@ -47,14 +47,21 @@ export default function NetworksScreen() {
   }, []);
   useFocusEffect(
     useCallback(() => {
-      if (data?.user) void load('');
+      void load('');
     }, [data?.user?.id, load]),
   );
   if (isPending) return <ActivityIndicator />;
-  if (!data?.user) return <Redirect href="/" />;
+  const requireSignIn = () => {
+    if (!data?.user) {
+      router.push('/signin');
+      return false;
+    }
+    return true;
+  };
   const view = (id: string) =>
     router.replace({ pathname: '/', params: { networkId: id } });
   const create = async () => {
+    if (!requireSignIn()) return;
     setLoading(true);
     setError('');
     try {
@@ -90,6 +97,7 @@ export default function NetworksScreen() {
     }
   };
   const join = async (id: string) => {
+    if (!requireSignIn()) return;
     setLoading(true);
     try {
       await api(`/networks/${encodeURIComponent(id)}/join`, { method: 'POST' });
@@ -133,47 +141,59 @@ export default function NetworksScreen() {
             <Text>{item.description}</Text>
             <Text>Status: {item.membershipStatus}</Text>
             <Button title="View on Map" onPress={() => view(item.id)} />
-            {['NONE', 'REJECTED'].includes(item.membershipStatus) && (
-              <Button
-                title="Request to Join"
-                disabled={loading}
-                onPress={() => void join(item.id)}
-              />
-            )}
+            {data?.user &&
+              ['NONE', 'REJECTED'].includes(item.membershipStatus) && (
+                <Button
+                  title="Request to Join"
+                  disabled={loading}
+                  onPress={() => void join(item.id)}
+                />
+              )}
           </View>
         ))}
-        <Text style={styles.title}>Create public network</Text>
-        <TextInput
-          accessibilityLabel="Network name"
-          placeholder="Name"
-          value={name}
-          onChangeText={setName}
-          style={styles.input}
-        />
-        <TextInput
-          accessibilityLabel="Network category"
-          placeholder="Category"
-          value={category}
-          onChangeText={setCategory}
-          style={styles.input}
-        />
-        <TextInput
-          accessibilityLabel="Network description"
-          placeholder="Description"
-          multiline
-          value={description}
-          onChangeText={setDescription}
-          style={styles.input}
-        />
-        <View style={styles.row}>
-          <Text>Use my current location as center</Text>
-          <Switch value={useLocation} onValueChange={setUseLocation} />
-        </View>
-        <Button
-          title="Create Network"
-          disabled={loading || !name.trim() || !category.trim()}
-          onPress={() => void create()}
-        />
+        {data?.user ? (
+          <Text style={styles.title}>Create public network</Text>
+        ) : (
+          <Button
+            title="Sign in to create or join a network"
+            onPress={() => router.push('/signin')}
+          />
+        )}
+        {data?.user && (
+          <>
+            <TextInput
+              accessibilityLabel="Network name"
+              placeholder="Name"
+              value={name}
+              onChangeText={setName}
+              style={styles.input}
+            />
+            <TextInput
+              accessibilityLabel="Network category"
+              placeholder="Category"
+              value={category}
+              onChangeText={setCategory}
+              style={styles.input}
+            />
+            <TextInput
+              accessibilityLabel="Network description"
+              placeholder="Description"
+              multiline
+              value={description}
+              onChangeText={setDescription}
+              style={styles.input}
+            />
+            <View style={styles.row}>
+              <Text>Use my current location as center</Text>
+              <Switch value={useLocation} onValueChange={setUseLocation} />
+            </View>
+            <Button
+              title="Create Network"
+              disabled={loading || !name.trim() || !category.trim()}
+              onPress={() => void create()}
+            />
+          </>
+        )}
       </ScrollView>
     </>
   );
