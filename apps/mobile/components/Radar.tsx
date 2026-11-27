@@ -21,6 +21,16 @@ import Notifications, { type SimulatedNotification } from './Notifications';
 import SmartDiscovery, { type PreviewMatch } from './SmartDiscovery';
 import ProximityRadar from './ProximityRadar';
 import { type Conversation, useForegroundPolling } from '../lib/messaging';
+import { colors } from '../theme/tokens';
+import * as Haptics from 'expo-haptics';
+import Animated, {
+  FadeInDown,
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import CommunityNetworkIllustration from './illustrations/CommunityNetworkIllustration';
 
 type Person = {
   id: string;
@@ -50,6 +60,14 @@ type Network = {
 };
 type Request = { id: string; name: string; profession: string | null };
 type User = { id?: string; name: string; image?: string | null };
+const filters = [
+  'All Nearby',
+  'Verified Plus',
+  'Public Networks',
+  'Artisans & Services',
+  'Campus & Tech',
+  'Food & Stores',
+] as const;
 
 function distanceMeters(
   a: { latitude: number; longitude: number },
@@ -65,6 +83,8 @@ function distanceMeters(
       Math.sin(dLng / 2) ** 2;
   return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
 }
+const cartoApiKey = process.env.EXPO_PUBLIC_CARTO_API_KEY;
+const mapTileUrl = `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png${cartoApiKey ? `?key=${cartoApiKey}` : ''}`;
 const lagos = {
   latitude: 6.5095,
   longitude: 3.3711,
@@ -97,6 +117,15 @@ export default function Radar({
     longitude: number;
   } | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [filter, setFilter] = useState<(typeof filters)[number]>('All Nearby');
+  const pulse = useSharedValue(0.75);
+  useEffect(() => {
+    pulse.value = withRepeat(withTiming(1.35, { duration: 1250 }), -1, true);
+  }, [pulse]);
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulse.value }],
+    opacity: 1.5 - pulse.value,
+  }));
   const [people, setPeople] = useState<Person[]>([]);
   const [network, setNetwork] = useState<Network | null>(null);
   const [selected, setSelected] = useState<Person | null>(null);
@@ -414,18 +443,17 @@ export default function Radar({
         initialRegion={lagos}
         mapType={Platform.OS === 'android' ? 'none' : 'standard'}
       >
-        <UrlTile
-          urlTemplate="https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
-          maximumZ={19}
-          flipY={false}
-        />
+        <UrlTile urlTemplate={mapTileUrl} maximumZ={19} flipY={false} />
         {coordinate && (
           <Marker coordinate={coordinate} title="You">
-            <View style={styles.you}>
-              {signedIn && user.image ? (
-                <Image source={{ uri: user.image }} style={styles.avatar} />
-              ) : null}
-              <Text style={styles.youText}>You</Text>
+            <View style={styles.youWrap}>
+              <Animated.View style={[styles.pulseRing, pulseStyle]} />
+              <View style={styles.you}>
+                {signedIn && user.image ? (
+                  <Image source={{ uri: user.image }} style={styles.avatar} />
+                ) : null}
+                <Text style={styles.youText}>You</Text>
+              </View>
             </View>
           </Marker>
         )}
@@ -448,6 +476,21 @@ export default function Radar({
             (person) =>
               now - new Date(person.recordedAt).getTime() < 60 * 60 * 1000,
           )
+          .filter(
+            (person) => filter !== 'Verified Plus' || person.verifiedBadge,
+          )
+          .filter(
+            (person) =>
+              filter !== 'Artisans & Services' ||
+              /mechanic|electric|artisan|service|plumb/i.test(
+                person.profession ?? '',
+              ),
+          )
+          .filter(
+            (person) =>
+              filter !== 'Campus & Tech' ||
+              /tech|developer|student|design/i.test(person.profession ?? ''),
+          )
           .map((person) => (
             <Marker
               key={person.id}
@@ -455,7 +498,18 @@ export default function Radar({
                 latitude: person.latitude,
                 longitude: person.longitude,
               }}
-              onPress={() => setSelected(person)}
+              onPress={() => {
+                map.current?.animateToRegion(
+                  {
+                    latitude: person.latitude,
+                    longitude: person.longitude,
+                    latitudeDelta: 0.025,
+                    longitudeDelta: 0.025,
+                  },
+                  450,
+                );
+                setSelected(person);
+              }}
             >
               <View style={styles.marker}>
                 {person.image ? (
@@ -478,13 +532,17 @@ export default function Radar({
           <Text style={styles.heading} numberOfLines={1}>
             {network
               ? `${network.name} - ${people.length} live`
-              : `Global Radar - ${people.length} nearby`}
+              : 'Around Ado-Ekiti ? Live'}
           </Text>
           {networkId && (
             <Text style={styles.link} onPress={() => router.replace('/')}>
               Back to Global
             </Text>
           )}
+        </View>
+        <View style={styles.radarBadge}>
+          <View style={styles.liveDot} />
+          <Text style={styles.radarText}>RADAR ACTIVE</Text>
         </View>
         <Notifications simulatedAlert={simulatedAlert} />
         <Pressable
@@ -518,6 +576,40 @@ export default function Radar({
           )}
         </Pressable>
       </View>
+      <View style={styles.searchBar}>
+        <Text onPress={() => openPremium('ai')} style={styles.searchText}>
+          Ask AI: Toyota mechanic near EKSU or grocery store
+        </Text>
+        <Text style={styles.sparkle} onPress={() => openPremium('ai')}>
+          ?
+        </Text>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filters}
+        contentContainerStyle={styles.filterContent}
+      >
+        {filters.map((item) => (
+          <Pressable
+            key={item}
+            onPress={() => {
+              setFilter(item);
+              void Haptics.selectionAsync();
+            }}
+            style={[styles.filterChip, filter === item && styles.filterActive]}
+          >
+            <Text
+              style={[
+                styles.filterText,
+                filter === item && styles.filterTextActive,
+              ]}
+            >
+              {item}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
       <View style={styles.previewControls}>
         {!networkId && (
           <Pressable
@@ -574,6 +666,46 @@ export default function Radar({
         </Text>
       )}
       <View style={styles.bottom}>
+        <Animated.View
+          entering={FadeInDown.duration(320)}
+          style={styles.liveSheet}
+        >
+          <View style={styles.sheetHandle} />
+          <View style={styles.liveRow}>
+            <Text style={styles.liveTitle}>Live Around You</Text>
+            <Text style={styles.liveCount}>{people.length} nearby</Text>
+            <Pressable
+              onPress={() => simulateAlert('A local match is nearby', '500m')}
+            >
+              <Text style={styles.demoTrigger}>Demo alert</Text>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <Pressable
+              style={styles.localCard}
+              onPress={() => router.push('/networks')}
+            >
+              <CommunityNetworkIllustration width={180} height={76} />
+              <Text style={styles.localTitle}>EKSU Builders & Tech Hub</Text>
+              <Text style={styles.localMeta}>Ado-Ekiti ? Public network</Text>
+            </Pressable>
+            <Pressable
+              style={styles.localCard}
+              onPress={() => router.push('/networks')}
+            >
+              <Text style={styles.localEmoji}>???</Text>
+              <Text style={styles.localTitle}>Ado Auto & Generator Pros</Text>
+              <Text style={styles.localMeta}>
+                Local services ? Explore network
+              </Text>
+            </Pressable>
+            <View style={styles.localCard}>
+              <Text style={styles.localEmoji}>??</Text>
+              <Text style={styles.localTitle}>Iya Basira Fresh Mart</Text>
+              <Text style={styles.localMeta}>Food & stores nearby</Text>
+            </View>
+          </ScrollView>
+        </Animated.View>
         <Text
           style={styles.attribution}
           onPress={() =>
@@ -756,7 +888,7 @@ export default function Radar({
   );
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#e2e8f0' },
+  root: { flex: 1, backgroundColor: colors.alabaster },
   top: {
     position: 'absolute',
     top: 54,
@@ -772,7 +904,12 @@ const styles = StyleSheet.create({
     padding: 14,
     elevation: 4,
   },
-  heading: { fontSize: 17, fontWeight: '700', color: '#0f172a' },
+  heading: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.ink,
+    fontFamily: 'PlusJakartaSans_700Bold',
+  },
   inboxIcon: {
     width: 44,
     height: 44,
@@ -926,4 +1063,113 @@ const styles = StyleSheet.create({
     fontSize: 10,
     alignSelf: 'flex-start',
   },
+  youWrap: { alignItems: 'center', justifyContent: 'center' },
+  pulseRing: {
+    position: 'absolute',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 2,
+    borderColor: colors.mint,
+    backgroundColor: '#10B98122',
+  },
+  radarBadge: {
+    backgroundColor: colors.overlay,
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.mint,
+  },
+  radarText: { fontSize: 9, color: colors.emerald, fontWeight: '800' },
+  searchBar: {
+    position: 'absolute',
+    top: 118,
+    left: 16,
+    right: 16,
+    backgroundColor: colors.overlay,
+    borderRadius: 18,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    elevation: 5,
+  },
+  searchText: { color: colors.muted, fontSize: 12, flex: 1 },
+  sparkle: { color: colors.emerald, fontSize: 21, paddingHorizontal: 4 },
+  filters: {
+    position: 'absolute',
+    top: 170,
+    left: 12,
+    right: 8,
+    maxHeight: 42,
+  },
+  filterContent: { gap: 7, paddingRight: 10 },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 20,
+    backgroundColor: colors.overlay,
+    borderWidth: 1,
+    borderColor: colors.stone,
+  },
+  filterActive: {
+    backgroundColor: colors.emerald,
+    borderColor: colors.emerald,
+  },
+  filterText: { fontSize: 11, color: colors.ink, fontWeight: '600' },
+  filterTextActive: { color: 'white' },
+  liveSheet: {
+    width: '100%',
+    backgroundColor: colors.overlay,
+    borderRadius: 26,
+    padding: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.stone,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 38,
+    height: 4,
+    borderRadius: 4,
+    backgroundColor: '#C4BDB5',
+  },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  liveTitle: {
+    fontSize: 16,
+    color: colors.ink,
+    fontWeight: '800',
+    flex: 1,
+    fontFamily: 'PlusJakartaSans_700Bold',
+  },
+  liveCount: {
+    backgroundColor: '#DCFCE7',
+    color: colors.emerald,
+    overflow: 'hidden',
+    borderRadius: 12,
+    padding: 5,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  demoTrigger: { color: colors.coral, fontSize: 10, fontWeight: '800' },
+  localCard: {
+    width: 210,
+    minHeight: 120,
+    backgroundColor: 'white',
+    borderRadius: 18,
+    padding: 10,
+    marginRight: 9,
+    borderWidth: 1,
+    borderColor: colors.stone,
+  },
+  localTitle: { fontSize: 12, fontWeight: '800', color: colors.ink },
+  localMeta: { fontSize: 10, color: colors.muted, marginTop: 3 },
+  localEmoji: { fontSize: 32, padding: 10 },
 });

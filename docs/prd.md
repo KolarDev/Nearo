@@ -297,3 +297,8 @@ Nearo's PHEARTS + XB positioning combines Social Services (S), Payments (P, Inte
 Interswitch Web Checkout uses minor units (kobo); subscription value is activated only after the server checks the transaction reference, response and amount directly with Interswitch. Signed notifications are reverified and processing is idempotent. The local mock is a simulation, not a payment. Purchases cover 30 days and do not auto-renew. AI discovery and proximity radar remain local UI simulations: no AI inference, geofencing or actual alerts are implemented.
 
 **Future / post-hackathon only:** real-time map interpretation and live AI chat guiding users to their destination. Neither is in the current build.
+
+
+## Phase 5 mobile design direction
+
+The mobile experience uses a warm Nigerian-first visual language: emerald and mint for Nearo and live presence, amber/gold reserved for Plus subscriber styling, coral for urgent local activity, and warm alabaster surfaces with charcoal typography. Plus Jakarta Sans is the display and interface family. The map remains the primary guest-first screen with floating location and search controls, categorized local discovery, custom people and network markers, and a peekable activity surface. Haptics and subtle entrance/presence motion provide tactile feedback without changing guest privacy or account requirements.

@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { authClient } from '../lib/auth';
+import CommunityNetworkIllustration from '../components/illustrations/CommunityNetworkIllustration';
+import { colors } from '../theme/tokens';
 export default function SignIn() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -42,7 +44,9 @@ export default function SignIn() {
         options={{ title: creating ? 'Create account' : 'Sign in' }}
       />
       <View style={s.root}>
-        <Text style={s.title}>Welcome to Nearo</Text>
+        <CommunityNetworkIllustration width={300} height={140} />
+        <Text style={s.eyebrow}>NEARO ? YOUR LOCAL COMMUNITY</Text>
+        <Text style={s.title}>Good people are closer than you think.</Text>
         {creating && (
           <TextInput
             placeholder="Name"
@@ -100,13 +104,24 @@ const s = StyleSheet.create({
     padding: 24,
     justifyContent: 'center',
     gap: 14,
-    backgroundColor: '#f8fafc',
+    backgroundColor: colors.alabaster,
   },
-  title: { fontSize: 26, fontWeight: '700' },
+  eyebrow: {
+    color: colors.emerald,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+  },
+  title: {
+    fontSize: 27,
+    fontWeight: '700',
+    color: colors.ink,
+    fontFamily: 'PlusJakartaSans_700Bold',
+  },
   input: {
     backgroundColor: 'white',
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.stone,
     borderRadius: 12,
     padding: 13,
   },

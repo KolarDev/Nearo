@@ -1,6 +1,5 @@
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Req } from '@nestjs/common';
 import { prisma } from '../database';
-import { SessionGuard, type SessionRequest } from '../common/session.guard';
 import type { Request } from 'express';
 import { NearbyDto } from './discovery.dto';
 import { NetworksService } from '../networks/networks.service';
@@ -47,3 +46,4 @@ export class DiscoveryController {
     return people.map(publicLocation);
   }
 }
+

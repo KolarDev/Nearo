@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+﻿import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,6 +12,7 @@ import { Redirect, Stack, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
 import { api, authClient } from '../lib/auth';
+import { colors } from '../theme/tokens';
 type Tier = 'FREE' | 'PRO' | 'PLUS';
 type Plan = {
   tier: Tier;
@@ -192,7 +193,11 @@ export default function Plans() {
         {plans.map((plan) => (
           <View
             key={plan.tier}
-            style={[styles.card, plan.tier === 'PLUS' && styles.plus]}
+            style={[
+              styles.card,
+              plan.tier === 'PRO' && styles.pro,
+              plan.tier === 'PLUS' && styles.plus,
+            ]}
           >
             <Text style={styles.title}>
               Nearo{' '}
@@ -205,7 +210,7 @@ export default function Plans() {
             <Text style={styles.price}>
               {plan.amountKobo === 0
                 ? 'Free'
-                : `NGN ${(plan.amountKobo / 100).toLocaleString()} / 30 days`}
+                : `?${(plan.amountKobo / 100).toLocaleString()} / 30 days`}
             </Text>
             <Text>
               Up to {plan.maxNetworks} public{' '}
@@ -266,8 +271,8 @@ export default function Plans() {
   );
 }
 const styles = StyleSheet.create({
-  container: { padding: 20, gap: 14, backgroundColor: '#f8fafc' },
-  heading: { fontSize: 24, fontWeight: '800', color: '#0f172a' },
+  container: { padding: 20, gap: 14, backgroundColor: colors.alabaster },
+  heading: { fontSize: 24, fontWeight: '800', color: colors.ink },
   description: { color: '#475569', fontSize: 13 },
   card: {
     borderRadius: 16,
@@ -275,20 +280,21 @@ const styles = StyleSheet.create({
     gap: 9,
     backgroundColor: 'white',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: colors.stone,
   },
-  plus: { borderColor: '#7c3aed' },
-  title: { fontSize: 19, fontWeight: '700', color: '#0f172a' },
+  pro: { borderColor: colors.emerald, backgroundColor: '#F0FDF4' },
+  plus: { borderColor: colors.gold, backgroundColor: '#FFFBEB' },
+  title: { fontSize: 19, fontWeight: '700', color: colors.ink },
   price: { fontSize: 17, fontWeight: '700', color: '#1d4ed8' },
-  badge: { color: '#6d28d9', fontWeight: '600' },
+  badge: { color: colors.gold, fontWeight: '600' },
   button: {
-    backgroundColor: '#1d4ed8',
+    backgroundColor: colors.emerald,
     padding: 12,
     borderRadius: 12,
     alignItems: 'center',
   },
   buttonText: { color: 'white', fontWeight: '700' },
-  link: { color: '#6d28d9', fontWeight: '600', paddingVertical: 8 },
+  link: { color: colors.gold, fontWeight: '600', paddingVertical: 8 },
   error: { color: '#b91c1c' },
   notice: { color: '#166534' },
 });
