@@ -1,6 +1,6 @@
 # Phase 2 decisions (authoritative MVP scope)
 
-Google OAuth via Better Auth is the only sign-in method. Authenticated users can view public network maps without joining. Membership requires a request and administrator approval (PENDING, APPROVED, REJECTED); only approved members may opt in to network location sharing. Global location sharing is the master switch. Global radar also requires global discoverability. Location is collected in the foreground and refreshed with polling; markers older than 60 minutes are not displayed and show their age. WebSockets, AI discovery, private networks and chat are deferred.
+Google OAuth via Better Auth is the only sign-in method. Authenticated users can view public network maps without joining. Membership requires a request and administrator approval (PENDING, APPROVED, REJECTED); only approved members may opt in to network location sharing. Global location sharing is the master switch. Global radar also requires global discoverability. Location is collected in the foreground and refreshed with polling; markers older than 60 minutes are not displayed and show their age. One-to-one messaging and an inbox are part of the MVP, using foreground polling. Notifications are local UI placeholders without a notification backend. WebSockets, AI discovery, private networks and group chat are deferred.
 
 The mobile map uses react-native-maps with CARTO Voyager/OpenStreetMap raster tiles and visible attribution; Google Maps or Mapbox are post-MVP provider options. CARTO currently documents API-key and attribution requirements and may watermark keyless tiles. Native provider requirements also apply, particularly for standalone Android builds. Confirm licensing, usage limits and platform setup before public release.
 
@@ -40,7 +40,7 @@ The application should be mobile-first and map-first.
 4.1 Authentication
 Users can:
 ●	Register and sign in with Google OAuth through Better Auth.
-●	Google OAuth only (no email/password) are not enabled.
+●	Email and password authentication are not enabled.
 ●	Sign out.
 ●	Maintain an authenticated session.
 Use Better Auth. Do not build custom authentication logic.
@@ -222,19 +222,11 @@ LocationUpdate
 ●	recordedAt
 Use PostgreSQL with PostGIS for geospatial queries.
 Conversation
-●	id
-●	createdAt
-ConversationParticipant
-●	conversationId
-●	userId
+- id, participantOneId, participantTwoId, createdAt, updatedAt
+- Canonically ordered participant IDs; one conversation per pair.
 Message
-●	id
-●	conversationId
-●	senderId
-●	content
-●	createdAt
-●	readAt
-Only implement messaging if time permits after the primary discovery flow works.
+- id, conversationId, senderId, content, createdAt, readAt
+Direct messaging and the inbox are part of the MVP; only participants may read a conversation, and sending requires the recipient to permit direct messages.
 Important: A user’s identity is global. Do not create separate user records for each network.
 ________________________________________
 7. Location and Privacy Rules
@@ -358,7 +350,7 @@ P0 — Must Work
 P1 — Complete If Time Permits
 1.	AI natural-language discovery.
 2.	Context-aware candidate ranking.
-3.	Basic direct messaging.
+3.	One-to-one direct messaging and inbox (core MVP).
 4.	Network invitation links.
 5.	Realtime location updates.
 Explicitly Out of Scope
@@ -394,7 +386,7 @@ Phase 3 — Networks
 Phase 4 — AI and Communication
 ●	Implement natural-language discovery.
 ●	Rank matching people using location and profile context.
-●	Implement basic messaging if time permits.
+●	Implement one-to-one messaging and inbox with foreground polling.
 ●	Add permitted call actions.
 Phase 5 — Demo Readiness
 ●	Test the global map.

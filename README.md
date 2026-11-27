@@ -89,3 +89,7 @@ Run the API unit tests with `pnpm --filter @nearo/api test`. They use in-memory 
 After applying the migrations, run `pnpm --filter @nearo/api db:seed` against a **demo-only** database to create four fictional users and two public networks. `SEED_BASE_LAT` and `SEED_BASE_LNG` can override the Yaba coordinates; rerun the seed to refresh demo locations, which expire from maps after 60 minutes. The demo profiles have no Google credentials and cannot sign in. Their phone numbers are placeholders and must not be called. Do not use the seed to create or overwrite real user data.
 
 The mobile app requests foreground location permission. Global location sharing must be enabled in settings before the API accepts updates. The public network map can be viewed without joining; only approved members who opt in to that network and enable global sharing appear on it. The Carto/OpenStreetMap tile layer requires visible attribution. CARTO's current terms may require an API key and keyless tiles may be watermarked; standalone Android native maps may require provider configuration. Check provider terms and platform requirements before deployment.
+
+## Demo inbox
+
+The demo seed also adds a conversation between fictional demo users. To populate the inbox of a real signed-in test account in a **demo-only** database, set `SEED_INBOX_USER_ID` to that existing user's ID before running `pnpm --filter @nearo/api db:seed`. The seeded sender is fictional and cannot reply. The notification sheet contains local samples only and does not deliver notifications.

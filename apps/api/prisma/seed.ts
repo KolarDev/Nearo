@@ -30,6 +30,17 @@ async function main() {
       await db.networkLocationPreference.upsert({ where: { networkId_userId: { networkId: data.id, userId } }, create: { networkId: data.id, userId, shareLocation: true }, update: { shareLocation: true } });
     }
   }
+  // Seed demo-to-demo messages; optionally target a specific existing account in a demo database.
+  const inboxUserId = process.env.SEED_INBOX_USER_ID || people[1].id;
+  if (!await db.user.findUnique({ where: { id: inboxUserId }, select: { id: true } })) throw new Error('SEED_INBOX_USER_ID does not identify an existing user');
+  if (inboxUserId === people[0].id) throw new Error('SEED_INBOX_USER_ID must differ from the demo sender');
+  const [participantOneId, participantTwoId] = [people[0].id, inboxUserId].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  const conversation = await db.conversation.upsert({ where: { participantOneId_participantTwoId: { participantOneId, participantTwoId } }, create: { participantOneId, participantTwoId }, update: {} });
+  for (const [index, content] of ['Hello! Are you available in Yaba today?', 'I can help with vehicle repairs this afternoon.'].entries()) {
+    const id = `nearo-demo-message-${inboxUserId}-${index}`;
+    await db.message.upsert({ where: { id }, create: { id, conversationId: conversation.id, senderId: people[0].id, content }, update: {} });
+  }
+  await db.conversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
   console.log('Seeded four demo people and two networks. Locations expire after 60 minutes.');
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => db.$disconnect());

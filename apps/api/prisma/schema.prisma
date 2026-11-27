@@ -25,6 +25,9 @@ model User {
   ownedNetworks Network[]
   memberships NetworkMembership[]
   networkLocationPreferences NetworkLocationPreference[]
+  conversationsAsOne Conversation[] @relation("ParticipantOne")
+  conversationsAsTwo Conversation[] @relation("ParticipantTwo")
+  sentMessages Message[]
   @@map("user")
 }
 model Session {
@@ -144,4 +147,31 @@ model NetworkLocationPreference {
   shareLocation Boolean @default(false)
   updatedAt DateTime @updatedAt
   @@unique([networkId, userId])
+}
+
+
+model Conversation {
+  id String @id @default(cuid())
+  participantOneId String
+  participantTwoId String
+  participantOne User @relation("ParticipantOne", fields: [participantOneId], references: [id], onDelete: Cascade)
+  participantTwo User @relation("ParticipantTwo", fields: [participantTwoId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  messages Message[]
+  @@unique([participantOneId, participantTwoId])
+  @@index([participantOneId, updatedAt])
+  @@index([participantTwoId, updatedAt])
+}
+
+model Message {
+  id String @id @default(cuid())
+  conversationId String
+  senderId String
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content String
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  @@index([conversationId, createdAt])
 }

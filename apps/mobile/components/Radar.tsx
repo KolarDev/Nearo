@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
-  Alert,
   Image,
   Linking,
   Modal,
@@ -17,6 +16,8 @@ import MapView, { Marker, UrlTile } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { api } from '../lib/auth';
+import Notifications from './Notifications';
+import { type Conversation, useForegroundPolling } from '../lib/messaging';
 
 type Person = {
   id: string;
@@ -89,6 +90,15 @@ export default function Radar({
   const [requests, setRequests] = useState<Request[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [unread, setUnread] = useState(0);
+  useForegroundPolling(async () => {
+    try {
+      const items = await api<Conversation[]>('/conversations');
+      setUnread(items.reduce((count, item) => count + item.unreadCount, 0));
+    } catch {
+      /* Keep the last count while offline. */
+    }
+  }, 12000);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const [now, setNow] = useState(Date.now());
   const coordinates = useRef(coordinate);
@@ -249,6 +259,24 @@ export default function Radar({
     );
     await openRequests();
   };
+  const startChat = async (person: Person) => {
+    setBusy(true);
+    setError('');
+    try {
+      const conversation = await api<{ id: string }>('/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ recipientId: person.id }),
+      });
+      setSelected(null);
+      router.push({ pathname: '/chat/[id]', params: { id: conversation.id } });
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'Unable to start a conversation',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
   const age = (date: string) => {
     const seconds = Math.max(
       0,
@@ -331,6 +359,20 @@ export default function Radar({
             </Text>
           )}
         </View>
+        <Notifications />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Inbox, ${unread} unread`}
+          onPress={() => router.push('/inbox')}
+          style={styles.inboxIcon}
+        >
+          <Text style={styles.inboxIconText}>{'\u{1F4AC}'}</Text>
+          {unread > 0 && (
+            <Text style={styles.unreadBadge}>
+              {unread > 99 ? '99+' : unread}
+            </Text>
+          )}
+        </Pressable>
         <Pressable
           style={styles.profile}
           onPress={() => router.push('/profile')}
@@ -449,6 +491,11 @@ export default function Radar({
                     {selected.name.slice(0, 1).toUpperCase()}
                   </Text>
                 )}
+                {!!error && (
+                  <Text style={{ color: '#b91c1c' }} accessibilityRole="alert">
+                    {error}
+                  </Text>
+                )}
                 <Text style={styles.heading}>{selected.name}</Text>
                 <Text>{selected.profession || 'Nearo member'}</Text>
                 <Text>{selected.bio || 'No bio provided.'}</Text>
@@ -467,9 +514,7 @@ export default function Radar({
                     () => void Linking.openURL(`tel:${selected.phoneNumber}`),
                   )}
                 {selected.allowDirectMessages &&
-                  button('Message', () =>
-                    Alert.alert('Messaging', 'Messaging is coming soon.'),
-                  )}
+                  button('Message', () => void startChat(selected), busy)}
                 {!selected.allowDirectMessages &&
                   !(selected.allowCalls && selected.phoneNumber) && (
                     <Text>Direct contact is unavailable.</Text>
@@ -539,6 +584,28 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   heading: { fontSize: 17, fontWeight: '700', color: '#0f172a' },
+  inboxIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'white',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inboxIconText: { fontSize: 20 },
+  unreadBadge: {
+    position: 'absolute',
+    right: -3,
+    top: -3,
+    backgroundColor: '#ef4444',
+    color: 'white',
+    fontSize: 10,
+    minWidth: 18,
+    textAlign: 'center',
+    borderRadius: 9,
+    overflow: 'hidden',
+    padding: 2,
+  },
   profile: {
     backgroundColor: '#1d4ed8',
     width: 48,
