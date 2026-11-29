@@ -111,8 +111,10 @@ test('checkout creates pending transaction and simulated verification is idempot
 test('provider must confirm the exact reference and amount', async () => {
   const { service, payments } = setup(false);
   const c = await service.checkout('u', 'PRO');
-  global.fetch = async () =>
-    new Response(
+  let verificationUrl;
+  global.fetch = async (url) => {
+    verificationUrl = new URL(url);
+    return new Response(
       JSON.stringify({
         ResponseCode: '00',
         MerchantReference: c.reference,
@@ -120,7 +122,14 @@ test('provider must confirm the exact reference and amount', async () => {
       }),
       { status: 200 },
     );
+  };
   assert.equal((await service.verify('u', c.reference)).status, 'FAILED');
+  assert.equal(verificationUrl.searchParams.get('merchantcode'), 'merchant');
+  assert.equal(
+    verificationUrl.searchParams.get('transactionreference'),
+    c.reference,
+  );
+  assert.equal(verificationUrl.searchParams.get('amount'), '250000');
   assert.equal((await service.subscription('u')).activeTier, 'FREE');
   global.fetch = async () =>
     new Response(
@@ -161,6 +170,37 @@ test('pending provider response does not grant access and invalid webhook signat
   );
   assert.equal((await service.subscription('u')).activeTier, 'PRO');
 });
+
+test('old in-progress checks stop showing pending and can still verify a late settlement', async () => {
+  const { service, payments, subscriptions } = setup(false);
+  const checkout = await service.checkout('u', 'PRO');
+  payments.get(checkout.reference).createdAt = new Date(
+    Date.now() - 31 * 60 * 1000,
+  );
+  global.fetch = async () =>
+    new Response(JSON.stringify({ ResponseCode: '09' }), { status: 200 });
+  assert.equal(
+    (await service.verify('u', checkout.reference)).status,
+    'FAILED',
+  );
+  assert.equal(subscriptions.get('u').tier, 'FREE');
+
+  global.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        ResponseCode: '00',
+        MerchantReference: checkout.reference,
+        Amount: 250000,
+      }),
+      { status: 200 },
+    );
+  assert.equal(
+    (await service.verify('u', checkout.reference)).status,
+    'SUCCESS',
+  );
+  assert.equal(subscriptions.get('u').tier, 'PRO');
+});
+
 test('production rejects mock mode and sandbox endpoints', async () => {
   const { service } = setup();
   process.env.NODE_ENV = 'production';

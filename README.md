@@ -141,13 +141,12 @@ flowchart TB
     Auth[Better Auth<br/>email and password]
     DB[(PostgreSQL + PostGIS<br/>Prisma)]
     Redis[(Redis<br/>provisioned for future use)]
-    Google[email and password]
     IPG[Interswitch IPG]
     Tiles[Carto / OpenStreetMap tiles]
     Phone --> API
     Phone --> Tiles
     API --> Auth
-    Auth --> Google
+    Auth --> DB
     API --> DB
     API --> IPG
     Web -. separate app .-> API
@@ -189,7 +188,7 @@ nearo/
 - Node.js **22.13 or newer** and pnpm **10.12.1**. With Corepack, enable pnpm using `corepack enable`.
 - Docker Desktop with its engine running, or an existing PostgreSQL database with PostGIS available.
 - An iPhone or Android phone with a compatible Expo Go, or an Android emulator. The iOS simulator and native iOS builds require macOS and Xcode.
-- A for sign-in. The API must be reachable from the device and the Google callback must be configured correctly.
+- An API origin reachable from the phone for sign-in, protected actions, and payment verification.
 - An Interswitch account only if you want to test the real gateway; the local mock needs no merchant credentials.
 
 ### 2. Install and create environment files
@@ -210,18 +209,12 @@ The root `.env` configures Compose; `apps/api/.env` configures the API running o
 | File               | Values to set                                                                                                                                                         |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.env`             | Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` for Docker. Use a unique URL-safe password.                                                               |
-| `apps/api/.env`    | Set `DATABASE_URL` with **localhost** and credentials matching the root `.env`, `BETTER_AUTH_SECRET` (at least 32 random characters), `BETTER_AUTH_URL`, and .        |
+| `apps/api/.env`    | Set `DATABASE_URL` with **localhost** and credentials matching the root `.env`, `BETTER_AUTH_SECRET` (at least 32 random characters), and `BETTER_AUTH_URL`.          |
 | `apps/mobile/.env` | Set `EXPO_PUBLIC_API_URL` to an API origin reachable from your phone, for example `http://192.168.1.20:3001`. Replace the address with your computer's actual LAN IP. |
 
 For a physical phone, `localhost` refers to the phone itself. The computer and phone must be able to reach one another, and the API port must be allowed through the firewall. Restart Expo after changing its environment variables.
 
-For Google sign-in, register this authorized redirect URI in your email and password web client:
-
-```text
-<BETTER_AUTH_URL>/api/v1/auth/callback/google
-```
-
-Use an API origin accessible to the mobile device and the OAuth flow. If necessary, use a stable HTTPS development tunnel and register its exact callback URL; production requires HTTPS. Set `TRUSTED_WEB_ORIGINS` to the exact browser origins you operate.
+Authentication uses Better Auth email and password. No Google OAuth client or callback is required. Set `TRUSTED_WEB_ORIGINS` to the exact browser origins you operate.
 
 <details>
 <summary><strong>Local payment simulation and configuration variables</strong></summary>
@@ -238,7 +231,7 @@ INTERSWITCH_PRO_AMOUNT_KOBO=250000
 INTERSWITCH_PLUS_AMOUNT_KOBO=650000
 ```
 
-Mock mode does not charge money. The example files also include `INTERSWITCH_CHECKOUT_URL`, `INTERSWITCH_VERIFY_URL`, `INTERSWITCH_WEBHOOK_SECRET`, and optional `INTERSWITCH_REDIRECT_URL`. For a real provider sandbox, disable mock mode and configure the matching sandbox credentials and endpoints; sandbox transactions remain test-only. For production, disable mock mode, use **live** Interswitch endpoints and credentials, set a public HTTPS `BETTER_AUTH_URL`, and configure a strong separate webhook secret. Register the return URL and the `/api/v1/billing/webhook` endpoint with the provider. A localhost HTTP origin is supported only for local development; a reachable HTTPS origin is needed for the real provider flow.
+Mock mode does not charge money. To use the Interswitch sandbox instead, set `INTERSWITCH_SANDBOX_MOCK=false` and the sandbox credentials supplied for your merchant (the demo values you provided were merchant `MX6072` and pay item `9405967`). Keep the sandbox checkout and verification URLs from the API example. Sandbox transactions remain test-only. The example files also include `INTERSWITCH_WEBHOOK_SECRET` and optional `INTERSWITCH_REDIRECT_URL`. For production, disable mock mode, use **live** Interswitch endpoints and credentials, set a public HTTPS `BETTER_AUTH_URL`, and configure a strong separate webhook secret. Register the return URL and the `/api/v1/billing/webhook` endpoint with the provider. A localhost HTTP origin is supported only for local development; a reachable HTTPS origin is needed for the real provider flow.
 
 </details>
 
@@ -271,7 +264,7 @@ Alternatively, `pnpm dev` starts the workspace development tasks together. The A
 3. **Set privacy:** Turn on global discoverability and global location sharing only if you want to appear on the global map. Allow foreground location permission on the device. Enable calls or messages only if desired.
 4. **Explore:** Open **Networks**, view a public network map, and create a network or submit a join request. Use a second signed-in account to exercise admin approval and member sharing.
 5. **Connect:** Open an eligible person's marker, inspect their profile, and use Message or Call only when their settings expose the action. Reopen conversations from the inbox.
-6. **Try a plan:** Open **Profile & Settings ? Subscription & Plans**, choose Pro or Plus, and confirm the mock payment. Refresh the screen to see the updated plan. The simulation does not charge money.
+6. **Try a plan:** Open **Profile & Settings → Subscription & Plans**, choose Pro or Plus, and confirm the mock payment. Refresh the screen to see the updated plan. The simulation does not charge money.
 7. **Show previews:** Open Smart Discovery or Proximity Radar on Pro/Plus. Their results and alerts are simulated; notification examples are local only.
 
 <details>
@@ -281,7 +274,16 @@ Alternatively, `pnpm dev` starts the workspace development tasks together. The A
 pnpm --filter @nearo/api db:seed
 ```
 
-The seed adds four fictional users, fresh locations near Lagos, two public networks, and sample messages. `SEED_BASE_LAT` and `SEED_BASE_LNG` can override the base coordinates. Locations expire from discovery after 60 minutes; rerun the seed to refresh them. Seed users cannot sign in, their phone numbers are placeholders, and the fictional sender cannot reply. Set `SEED_INBOX_USER_ID` to an existing signed-in user's ID before seeding if you want a sample conversation in that user's inbox. Use a **demo-only** database; do not seed real user data.
+The seed creates 24 Ogbomoso personas, fresh synthetic locations near LAUTECH and local neighborhoods, ten networks, pending join requests, and demo conversations. It also creates four ready-to-use login accounts:
+
+| Persona                        | Login              | Password         |
+| ------------------------------ | ------------------ | ---------------- |
+| LAUTECH student · Free         | `free@nearo.demo`  | `NearoDemo2026!` |
+| Solar engineer · Pro           | `pro@nearo.demo`   | `NearoDemo2026!` |
+| Verified business owner · Plus | `plus@nearo.demo`  | `NearoDemo2026!` |
+| Network admin · Pro            | `admin@nearo.demo` | `NearoDemo2026!` |
+
+The sign-in page shows these quick demo accounts in development; tapping a card signs in immediately. Locations expire after 60 minutes, so rerun the seed to refresh them. Phone numbers are placeholders. Use a **demo-only** database; do not seed real user data.
 
 </details>
 
@@ -305,7 +307,7 @@ The REST prefix is `/api/v1`. Most application endpoints require a Better Auth s
 
 | Feature                | Routes                                                                                                                                                               |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Health and auth        | `GET /health`; Google auth under `/auth`                                                                                                                             |
+| Health and auth        | `GET /health`; email and password auth under `/auth`                                                                                                                 |
 | Profile                | `GET/PATCH /users/me`, `GET /users/:id`                                                                                                                              |
 | Preferences            | `GET/PATCH /users/me/preferences`                                                                                                                                    |
 | Location and discovery | `POST /locations`, `GET /discovery/nearby`, `GET /discovery/networks`                                                                                                |
@@ -354,9 +356,9 @@ Use the computer's LAN IP or a reachable HTTPS tunnel in `EXPO_PUBLIC_API_URL`, 
 </details>
 
 <details>
-<summary><strong>Google sign-in fails or shows a redirect error</strong></summary>
+<summary><strong>Email and password sign-in fails</strong></summary>
 
-Check the client ID and secret, and ensure the Google Cloud authorized redirect URI exactly matches `<BETTER_AUTH_URL>/api/v1/auth/callback/google`. The configured API origin must be reachable for the OAuth flow. Use a stable HTTPS development tunnel when needed.
+Confirm the API is running, the mobile app points to a reachable API origin, and the account exists. Run `pnpm --filter @nearo/api db:seed` against your local demo database to create the quick-login accounts. For a physical phone, do not use `localhost` as the API hostname.
 
 </details>
 

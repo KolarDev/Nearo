@@ -330,15 +330,14 @@ export class BillingService {
       amountValid &&
       Number(amount) === transaction.amountKobo &&
       (currency === undefined || String(currency) === '566');
-    // Response 09 and non-final declines are retryable; do not mark them terminal.
+    // Keep in-progress provider replies retryable for 30 minutes. After that
+    // mark the attempt failed so clients do not show a permanently pending
+    // checkout; later verification can still confirm a late settlement.
     const success = code === '00' && matches;
     const mismatch = code === '00' && !matches;
-    const terminalFailure =
-      mismatch ||
-      (typeof code === 'string' &&
-        code !== '00' &&
-        code !== '09' &&
-        Date.now() - transaction.createdAt.getTime() >= 30 * 60 * 1000);
+    const pastPendingWindow =
+      Date.now() - transaction.createdAt.getTime() >= 30 * 60 * 1000;
+    const terminalFailure = mismatch || (code !== '00' && pastPendingWindow);
     const safeResponse: Prisma.InputJsonObject = {
       code: typeof code === 'string' ? code : 'UNKNOWN',
       referenceMatches: reference === transaction.reference,

@@ -85,9 +85,9 @@ function distanceMeters(
 }
 const cartoApiKey = process.env.EXPO_PUBLIC_CARTO_API_KEY;
 const mapTileUrl = `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png${cartoApiKey ? `?key=${cartoApiKey}` : ''}`;
-const lagos = {
-  latitude: 6.5095,
-  longitude: 3.3711,
+const ogbomoso = {
+  latitude: 8.1515,
+  longitude: 4.256,
   latitudeDelta: 0.06,
   longitudeDelta: 0.06,
 };
@@ -177,7 +177,7 @@ export default function Radar({
     [],
   );
   const viewExample = (match: PreviewMatch) => {
-    const origin = coordinates.current ?? lagos;
+    const origin = coordinates.current ?? ogbomoso;
     const point = {
       name: match.name,
       latitude: origin.latitude + match.latitudeOffset,
@@ -289,18 +289,52 @@ export default function Radar({
     };
   }, [networkId]);
   const locate = useCallback(async (recenter = false) => {
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (!permission.granted) {
-      setError('Location permission is off. Enable it to find nearby people.');
-      return null;
+    const useDemoCenter = () => {
+      const point = {
+        latitude: ogbomoso.latitude,
+        longitude: ogbomoso.longitude,
+      };
+      coordinates.current = point;
+      setCoordinate(point);
+      if (recenter || !centered.current) {
+        centered.current = true;
+        map.current?.animateToRegion(
+          { ...point, latitudeDelta: 0.06, longitudeDelta: 0.06 },
+          600,
+        );
+      }
+      return point;
+    };
+    const permission = await Location.requestForegroundPermissionsAsync().catch(
+      () => null,
+    );
+    if (!permission?.granted) {
+      setError(
+        'Showing the Ogbomoso demo area. Enable location to use your current area.',
+      );
+      return useDemoCenter();
     }
     const result = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.Balanced,
-    });
-    const point = {
+    }).catch(() => null);
+    if (!result) {
+      setError('Your location is unavailable. Showing the Ogbomoso demo area.');
+      return useDemoCenter();
+    }
+    const devicePoint = {
       latitude: result.coords.latitude,
       longitude: result.coords.longitude,
     };
+    const insideOgbomoso =
+      devicePoint.latitude >= 8.1337 &&
+      devicePoint.latitude <= 8.165 &&
+      devicePoint.longitude >= 4.2401 &&
+      devicePoint.longitude <= 4.272;
+    if (!insideOgbomoso) {
+      setError('Showing the Ogbomoso demo area.');
+      return useDemoCenter();
+    }
+    const point = devicePoint;
     coordinates.current = point;
     setCoordinate(point);
     if (recenter || !centered.current) {
@@ -343,7 +377,7 @@ export default function Radar({
           }
         } else if (point || !signedIn) {
           const markers = await api<Person[]>(
-            `/discovery/nearby?lat=${(point ?? lagos).latitude}&lng=${(point ?? lagos).longitude}&radiusMeters=10000&limit=50`,
+            `/discovery/nearby?lat=${(point ?? ogbomoso).latitude}&lng=${(point ?? ogbomoso).longitude}&radiusMeters=10000&limit=50`,
           );
           if (!selectedNetwork.current && AppState.currentState === 'active')
             setPeople(markers);
@@ -440,7 +474,7 @@ export default function Radar({
       <MapView
         ref={map}
         style={StyleSheet.absoluteFill}
-        initialRegion={lagos}
+        initialRegion={ogbomoso}
         mapType={Platform.OS === 'android' ? 'none' : 'standard'}
       >
         <UrlTile urlTemplate={mapTileUrl} maximumZ={19} flipY={false} />
@@ -532,7 +566,7 @@ export default function Radar({
           <Text style={styles.heading} numberOfLines={1}>
             {network
               ? `${network.name} - ${people.length} live`
-              : 'Around Ado-Ekiti ? Live'}
+              : 'Around Ogbomoso · Live'}
           </Text>
           {networkId && (
             <Text style={styles.link} onPress={() => router.replace('/')}>
